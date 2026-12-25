@@ -2,8 +2,8 @@
 
 /*
  * Bridge-display palette: near-black navy so it can sit next to radar / sonar
- * screens at night, cyan graticule, red targets (schools), amber birds, white
- * floating objects, green airframes.
+ * screens at night, cyan for what is new or selected, green for airframes and a
+ * healthy link, amber for warnings, red for faults.
  */
 @theme {
   --color-bg: #04070d;
@@ -17,10 +17,6 @@
   --color-dim: #4f627a;
   --color-accent: #3fd3ff;
   --color-accent-2: #1fa8d2;
-  --color-target: #ff3b3b;
-  --color-target-2: #ff7a5c;
-  --color-birds: #ffb020;
-  --color-floating: #dbe7f3;
   --color-drone: #46e0a0;
   --color-ok: #46e0a0;
   --color-warn: #ffb020;
@@ -30,6 +26,19 @@
     var(--font-geist-sans), "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui,
     sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Smallest type on the wall (tags, panel titles). Everything else uses the default rem scale. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+/*
+ * The wall is laid out in rem at a 1280 × 720 design size. `--ui-scale` (set by
+ * useUiScale) enlarges the root font so the same composition fills a 1080p or 4K
+ * TV and stays readable from across the room.
+ */
+html {
+  font-size: calc(16px * var(--ui-scale, 1));
 }
 
 html,
@@ -43,6 +52,12 @@ body {
 
 body {
   font-feature-settings: "tnum" 1;
+}
+
+/* Set by useIdlePointer: no mouse pointer parked on the wall display. */
+html.pointer-idle,
+html.pointer-idle * {
+  cursor: none !important;
 }
 
 ::selection {
@@ -110,72 +125,150 @@ body {
   animation: fade-in 220ms ease-out both;
 }
 
-/* Feed tile carrying an unacknowledged alert: border glows in the detection colour */
-@keyframes alert-ring {
+/* Tile whose drone has just delivered a photo: the border glows for a few seconds, visible from across the room */
+@keyframes arrival-ring {
   0%,
   100% {
     box-shadow: 0 0 0 0 transparent;
   }
   50% {
     box-shadow:
-      0 0 0 2px var(--alert-color),
-      0 0 26px 2px color-mix(in srgb, var(--alert-color) 45%, transparent);
+      0 0 0 2px var(--color-accent),
+      0 0 26px 2px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 }
-.alert-ring {
-  animation: alert-ring 1.3s ease-in-out infinite;
+.arrival-ring {
+  border-color: var(--color-accent);
+  animation: arrival-ring 1.3s ease-in-out infinite;
 }
 
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.98);
+/*
+ * Component classes live in the components layer so that utilities on the same
+ * element (`hidden`, container-query variants, spacing overrides) win over them.
+ */
+@layer components {
+  .panel-title {
+    @apply text-2xs font-semibold uppercase tracking-[0.18em] text-muted;
   }
-  to {
-    opacity: 1;
-    transform: none;
+
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
-}
-.toast-in {
-  animation: toast-in 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
 
-.panel-title {
-  @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-muted;
-}
+  .hairline {
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
 
-.readout {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
+  .seg {
+    @apply inline-flex overflow-hidden rounded-md border border-line bg-panel text-xs;
+  }
+  .seg > button {
+    @apply px-2.5 py-1 text-muted transition-colors hover:text-text;
+  }
+  .seg > button + button {
+    @apply border-l border-line;
+  }
+  .seg > button[aria-pressed="true"] {
+    @apply bg-panel-3 text-accent;
+  }
 
-.hairline {
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-panel-3 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply border-accent-2/60 bg-accent/10 text-accent hover:bg-accent/20;
+  }
 
-.seg {
-  @apply inline-flex overflow-hidden rounded-md border border-line bg-panel text-[11px];
-}
-.seg > button {
-  @apply px-2.5 py-1 text-muted transition-colors hover:text-text;
-}
-.seg > button + button {
-  @apply border-l border-line;
-}
-.seg > button[aria-pressed="true"] {
-  @apply bg-panel-3 text-accent;
-}
+  .tag {
+    @apply inline-flex items-center rounded px-1.5 py-px text-2xs font-semibold tracking-wider whitespace-nowrap;
+  }
 
-.btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 py-1.5 text-[12px] font-medium text-text transition-colors hover:bg-panel-3 disabled:cursor-not-allowed disabled:opacity-40;
-}
-.btn-primary {
-  @apply border-accent-2/60 bg-accent/10 text-accent hover:bg-accent/20;
-}
-.btn-danger {
-  @apply border-target/40 bg-target/10 text-target-2 hover:bg-target/20;
-}
+  /*
+   * Drone tile. The newest photo fills the tile. Only when the tile is tall enough
+   * to keep that photo large as well (it is a container, so its parts can ask) does
+   * the frame take the photo's own shape and leave the room below to a row or more
+   * of the drone's earlier photos.
+   */
+  .tile {
+    container: tile / size;
+  }
+  .tile-stage {
+    flex: 1 1 0%;
+  }
+  .tile-earlier {
+    display: none;
+  }
+  @container tile (min-height: 26rem) {
+    .tile-stage-shaped {
+      flex: 0 1 auto;
+      width: 100%;
+      max-height: 64%;
+      aspect-ratio: var(--tile-ar);
+    }
+    .tile-earlier {
+      display: flex;
+    }
+  }
 
-.tag {
-  @apply inline-flex items-center rounded px-1.5 py-[1px] text-[10px] font-semibold tracking-wider;
+  /*
+   * Room for optional labels beside ones that must stay: each child shows whole or
+   * not at all, never cut short. The zero-width ::before holds the first line, so a
+   * child that does not fit wraps onto the next line, which is clipped. Give it the
+   * height of one line.
+   */
+  .fits {
+    display: flex;
+    flex: 1 1 0%;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .fits::before {
+    content: "\200B";
+  }
+
+  /*
+   * Photo frames. `.stage` is whatever box the layout hands out; `.frame` is the
+   * largest box of the photo's own aspect ratio (--ar) that fits inside it, so a
+   * 4:3 phone photo and a 16:9 one both show whole, with the camera overlay pinned
+   * to the picture rather than to the letterbox around it.
+   */
+  .stage {
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .frame {
+    position: relative;
+    flex: none;
+    width: min(100cqw, calc(100cqh * var(--ar)));
+    aspect-ratio: var(--ar);
+    container-type: inline-size;
+  }
+
+  /* Camera overlay: type follows the frame's width, never smaller than the wall's smallest text. */
+  .hud {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(0.6875rem, 2.6cqw, 1.75rem);
+    line-height: 1.3;
+    color: rgb(235 245 255 / 0.95);
+    text-shadow:
+      0 0 0.15em #000,
+      0 0 0.3em rgb(0 0 0 / 0.9),
+      0 0.06em 0.1em #000;
+  }
+  .hud-dim {
+    color: rgb(200 220 240 / 0.8);
+  }
+  .hud-corner {
+    position: absolute;
+    width: 1.7em;
+    height: 1.7em;
+    border: 0 solid rgb(235 245 255 / 0.85);
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8));
+  }
 }

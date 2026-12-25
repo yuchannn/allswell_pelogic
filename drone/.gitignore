@@ -20,6 +20,10 @@
 # production
 /build
 
+# photos received by the ground station (WALL_DATA_DIR defaults)
+/data/
+/data-demo/
+
 # misc
 .DS_Store
 *.pem

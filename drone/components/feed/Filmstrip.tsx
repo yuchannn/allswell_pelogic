@@ -1,54 +1,53 @@
 "use client";
 
-import { SnapshotCanvas } from "@/components/snapshot/SnapshotCanvas";
-import { ageColor } from "@/components/console/TargetList";
+import { PhotoFrame } from "@/components/snapshot/PhotoFrame";
 import { useLocale } from "@/components/console/LocaleContext";
-import { formatAgeShort } from "@/lib/format";
-import { KIND, KIND_COLOR, SPECIES } from "@/lib/species";
-import type { Detection, Environment } from "@/lib/types";
+import { ageColor } from "@/lib/age";
+import { formatAgeCoarse, formatDateUTC, formatTimeUTC } from "@/lib/format";
+import type { PhotoRecord } from "@/lib/photos/types";
 
 interface Props {
-  /** Newest first */
-  captures: Detection[];
+  /** This drone's photos before the one in the main frame, newest first */
+  photos: PhotoRecord[];
   callsign: string;
-  env: Environment;
   now: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
   max?: number;
 }
 
-/** Row of this sortie's recent captures — the drone's own contact sheet. */
-export function Filmstrip({ captures, callsign, env, now, selectedId, onSelect, max = 8 }: Props) {
-  const { t, pick, locale } = useLocale();
-  const shown = captures.slice(0, max);
+/**
+ * A drone's earlier photos — its own contact sheet, newest first. It fills the
+ * room the tile has left with whole rows: always at least one, and a row that
+ * would not fit whole is left out rather than cut in half. In a tile too short
+ * to keep the newest photo large above it, it is not shown at all (`.tile-earlier`).
+ */
+export function Filmstrip({ photos, callsign, now, selectedId, onSelect, max = 18 }: Props) {
+  const { t, locale } = useLocale();
   return (
-    <div className="flex items-center gap-2 border-t border-line px-2.5 py-1.5">
-      <span className="panel-title w-12 shrink-0 leading-tight">{t("recentCaptures")}</span>
-      <ul className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-        {shown.map((det) => {
-          const selected = det.id === selectedId;
-          const ageMs = now - det.capturedAt;
-          const name = det.kind === "school" ? pick(SPECIES[det.species]) : pick(KIND[det.kind]);
+    <div className="tile-earlier min-h-[8.75rem] flex-1 flex-col gap-1.5 border-t border-line px-2.5 py-2">
+      <span className="panel-title shrink-0">{t("earlierPhotos")}</span>
+      <ul className="grid min-h-0 flex-1 auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] grid-rows-[repeat(auto-fill,5.75rem)] gap-x-1.5 overflow-hidden">
+        {photos.slice(0, max).map((photo) => {
+          const selected = photo.id === selectedId;
+          const ageMs = now - photo.capturedAt;
           return (
-            <li key={det.id} className="shrink-0">
+            <li key={photo.id} className="min-h-0 overflow-hidden">
               <button
                 type="button"
-                onClick={() => onSelect(det.id)}
+                onClick={() => onSelect(photo.id)}
                 aria-pressed={selected}
-                title={`${det.id} · ${name}`}
-                className={`block w-[104px] rounded-md border p-[2px] text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                title={`${callsign} · ${formatDateUTC(photo.capturedAt)} ${formatTimeUTC(photo.capturedAt)}`}
+                className={`block h-[5.5rem] w-full rounded-md border p-0.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
                   selected ? "border-text" : "border-line hover:border-line-2"
-                } ${det.status === "dismissed" ? "opacity-50" : ""}`}
+                }`}
               >
-                <SnapshotCanvas det={det} droneCallsign={callsign} env={env} hud="box" className="rounded-[3px]" />
-                <span className="mt-0.5 flex items-center justify-between px-0.5 text-[9.5px] leading-tight">
-                  <span className="flex items-center gap-1 truncate">
-                    <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[det.kind] }} />
-                    <span className="readout truncate text-muted">{det.kind === "school" ? SPECIES[det.species].code : det.id}</span>
-                  </span>
-                  <span className="readout" style={{ color: ageColor(ageMs) }}>
-                    {formatAgeShort(ageMs, locale)}
+                <PhotoFrame photo={photo} callsign={callsign} sizes="10vw" hud="none" eager className="h-[4.1rem] w-full" />
+                <span className="mt-0.5 flex items-center gap-1 px-0.5 text-2xs leading-tight">
+                  <span className="readout shrink-0 text-muted">{formatTimeUTC(photo.capturedAt)}</span>
+                  {/* the columns are wide enough for both; should one ever not be, it keeps the time and drops the age */}
+                  <span className="fits readout h-[1.25em] items-center justify-end" style={{ color: ageColor(ageMs) }}>
+                    <span>{formatAgeCoarse(ageMs, locale)}</span>
                   </span>
                 </span>
               </button>
