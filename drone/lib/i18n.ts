@@ -38,13 +38,14 @@ const en = {
   clockSkewTag: "CLOCK?",
   clockSkew: "Capture time is ahead of the ground station's clock — check the phone's clock",
 
-  // display
-  display: "Display",
+  // display controls
   layout: "Layout",
   layout_grid: "Grid",
   layout_focus: "Focus",
   sidePanels: "Side panels",
-  followNewest: "Large frame follows the newest photo",
+  noRoomForPanels: "Not enough room for the side panels at this text size",
+  followNewest: "Follow newest",
+  followNewestHint: "The large frame switches to whichever drone delivered a photo last",
   textSize: "Text size",
   auto: "Auto",
 
@@ -141,12 +142,13 @@ const zhTW: Record<I18nKey, string> = {
   clockSkewTag: "時鐘不符",
   clockSkew: "拍攝時間比地面站時鐘超前 — 請檢查手機時鐘",
 
-  display: "顯示",
   layout: "版面",
   layout_grid: "分格",
   layout_focus: "主畫面",
   sidePanels: "側欄",
-  followNewest: "主畫面自動切換到最新照片",
+  noRoomForPanels: "此文字大小下空間不足，無法顯示側欄",
+  followNewest: "跟隨最新",
+  followNewestHint: "主畫面自動切換到最新送達照片的無人機",
   textSize: "文字大小",
   auto: "自動",
 

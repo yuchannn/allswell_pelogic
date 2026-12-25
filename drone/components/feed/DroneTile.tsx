@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { useLocale } from "@/components/console/LocaleContext";
 import { PhotoFrame } from "@/components/snapshot/PhotoFrame";
+import { useSettledLatest } from "@/hooks/useSettledLatest";
 import { AGE, ageColor } from "@/lib/age";
 import { formatAgeLong, formatAgeShort, formatBearing, formatDateUTC, formatLat, formatLon, formatTimeUTC } from "@/lib/format";
 import type { DroneSummary, PhotoRecord } from "@/lib/photos/types";
@@ -60,7 +61,8 @@ function DroneMark({ reporting, className }: { reporting: boolean; className: st
 export function DroneTile({ drone, index, photos, now, selectedId, focused, large, earlier, sizes, flagUnlisted, className = "", onSelect, onFocus, onExpand }: TileProps) {
   const { t, locale } = useLocale();
   const { arriving, reporting } = arrivalState(drone, now);
-  const latest = drone.latest;
+  // The photo this tile presents: the drone's newest once its picture has loaded, the previous one until then.
+  const { shown: latest, pending, settle } = useSettledLatest(drone.latest);
 
   const ageMs = latest ? now - latest.capturedAt : 0;
   const isNew = latest !== null && isNewArrival(latest, now);
@@ -69,7 +71,8 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
 
   const borderClass = arriving ? "alert-ring" : focused ? "border-accent-2/70" : shownSelected ? "border-line-2" : "border-line";
 
-  const earlierPhotos = earlier ? photos.filter((p) => p.id !== latest?.id) : [];
+  // everything older than the photo in the main frame (a newer one still loading is not "earlier")
+  const earlierPhotos = earlier && latest ? photos.filter((p) => p.id !== latest.id && p.id !== pending?.id) : [];
   // With earlier photos to show, the frame takes the photo's own shape and leaves the rest of the tile to them.
   const shapedStage = latest !== null && earlierPhotos.length > 0;
   const ratio = Math.min(2.4, Math.max(0.5, latest?.width && latest.height ? latest.width / latest.height : 4 / 3));
@@ -80,12 +83,13 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
       style={arriving ? ARRIVING_STYLE : undefined}
       aria-label={`${drone.callsign} ${t("feeds")}`}
     >
-      <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-2.5">
+      {/* in a narrow tile (many drones, or very large text) the secondary items give way to callsign and system id */}
+      <header className="@container flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-2.5 whitespace-nowrap">
         <div className="flex min-w-0 items-center gap-2">
           <DroneMark reporting={reporting} className="h-4 w-4" />
           <span className="readout truncate text-lg font-semibold text-text">{drone.callsign}</span>
-          <span className="readout text-2xs text-dim">{index}</span>
-          <span className="tag border border-line-2 bg-panel-3 text-muted">SYS {drone.systemId}</span>
+          <span className="readout hidden text-2xs text-dim @[15rem]:inline">{index}</span>
+          <span className="tag shrink-0 border border-line-2 bg-panel-3 text-muted">SYS {drone.systemId}</span>
           {flagUnlisted && <span className="tag border border-warn/50 bg-warn/10 text-warn">{t("unlisted")}</span>}
           {identityClash && (
             <span
@@ -103,7 +107,7 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
         </div>
 
         <div className="readout flex shrink-0 items-center gap-3 text-xs text-muted">
-          <span>
+          <span className="hidden @[19rem]:inline">
             {t("photos")} <span className="text-text">{drone.photoCount}</span>
           </span>
           <div className="flex items-center gap-1">
@@ -113,9 +117,11 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
               </IconBtn>
             )}
             {latest && (
-              <IconBtn label={t("viewFullscreen")} onClick={() => onExpand(latest.id)}>
-                ⛶
-              </IconBtn>
+              <span className="hidden @[16rem]:block">
+                <IconBtn label={t("viewFullscreen")} onClick={() => onExpand(latest.id)}>
+                  ⛶
+                </IconBtn>
+              </span>
             )}
           </div>
         </div>
@@ -139,7 +145,7 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
             }}
             className="h-full w-full cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <PhotoFrame photo={latest} callsign={drone.callsign} sizes={sizes} eager selected={shownSelected} className="h-full w-full" />
+            <PhotoFrame photo={latest} callsign={drone.callsign} sizes={sizes} eager selected={shownSelected} className="h-full w-full" next={pending} onSettled={settle} />
           </div>
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-2 text-center">
@@ -155,11 +161,11 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
       <footer className="@container shrink-0 border-t border-line px-2.5 py-1.5">
         {latest ? (
           <>
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex min-w-0 items-baseline gap-2">
-                {isNew && <span className="tag blink self-center bg-accent text-bg">{t("newTag")}</span>}
+                {isNew && <span className="tag blink shrink-0 self-center bg-accent text-bg">{t("newTag")}</span>}
                 <span className="readout text-xl font-semibold text-text">{formatTimeUTC(latest.capturedAt)}</span>
-                <span className="readout truncate text-xs text-dim">{formatDateUTC(latest.capturedAt)}</span>
+                <span className="readout hidden truncate text-xs text-dim @[20rem]:inline">{formatDateUTC(latest.capturedAt)}</span>
               </div>
               <span className="readout shrink-0 text-base font-semibold" style={{ color: ageColor(ageMs) }}>
                 {clockAhead(latest) && (
@@ -167,21 +173,24 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
                     {t("clockSkewTag")}
                   </span>
                 )}
-                {formatAgeLong(ageMs, locale)}
+                <span className="hidden @[15rem]:inline">{formatAgeLong(ageMs, locale)}</span>
+                <span className="@[15rem]:hidden">{formatAgeShort(ageMs, locale)}</span>
               </span>
             </div>
             <div className="readout mt-0.5 flex items-baseline justify-between gap-3 text-sm">
               {latest.position ? (
-                <span className="truncate text-text">
-                  {formatLat(latest.position.lat)} {formatLon(latest.position.lon)}
+                // latitude and longitude stay whole; in a narrow tile the longitude moves to a second line
+                <span className="flex flex-wrap gap-x-[1ch] text-text">
+                  <span className="whitespace-nowrap">{formatLat(latest.position.lat)}</span>
+                  <span className="whitespace-nowrap">{formatLon(latest.position.lon)}</span>
                 </span>
               ) : (
-                <span className="truncate text-warn">
+                <span className="text-warn">
                   {t("position")} {t("positionUnknown")}
                 </span>
               )}
-              {/* the position always shows in full; altitude and heading join it only where the tile is wide enough */}
-              <span className="hidden shrink-0 text-xs text-muted @md:inline">
+              {/* altitude and heading join the position only where the tile is wide enough */}
+              <span className="hidden shrink-0 text-xs whitespace-nowrap text-muted @md:inline">
                 {latest.altM !== null && `${t("altitude")} ${Math.round(latest.altM)} m`}
                 {latest.altM !== null && latest.headingDeg !== null && " · "}
                 {latest.headingDeg !== null && `${t("heading")} ${formatBearing(latest.headingDeg)}`}
@@ -212,7 +221,7 @@ interface ChipProps {
 export function DroneChip({ drone, index, now, onFocus }: ChipProps) {
   const { t, locale } = useLocale();
   const { arriving, reporting } = arrivalState(drone, now);
-  const latest = drone.latest;
+  const { shown: latest, pending, settle } = useSettledLatest(drone.latest);
   const ageMs = latest ? now - latest.capturedAt : 0;
 
   return (
@@ -228,7 +237,7 @@ export function DroneChip({ drone, index, now, onFocus }: ChipProps) {
     >
       <span className="block aspect-[4/3] h-full shrink-0 overflow-hidden rounded bg-black">
         {latest ? (
-          <PhotoFrame photo={latest} callsign={drone.callsign} sizes="12vw" hud="none" eager className="h-full w-full" />
+          <PhotoFrame photo={latest} callsign={drone.callsign} sizes="12vw" hud="none" eager className="h-full w-full" next={pending} onSettled={settle} />
         ) : (
           <span className="flex h-full w-full items-center justify-center rounded border border-dashed border-line-2 px-1 text-center text-2xs text-muted">{t("noPhotoFrame")}</span>
         )}

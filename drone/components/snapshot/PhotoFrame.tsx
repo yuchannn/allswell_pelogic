@@ -20,6 +20,8 @@ interface ImageProps {
   eager?: boolean;
   className?: string;
   onNaturalSize?: (width: number, height: number) => void;
+  /** The picture has loaded, or has definitively failed to */
+  onSettled?: () => void;
 }
 
 /**
@@ -33,7 +35,7 @@ export function PhotoImage(props: ImageProps) {
   return <PhotoImageInner key={props.photo.id} {...props} />;
 }
 
-function PhotoImageInner({ photo, alt, sizes, eager = false, className = "", onNaturalSize }: ImageProps) {
+function PhotoImageInner({ photo, alt, sizes, eager = false, className = "", onNaturalSize, onSettled }: ImageProps) {
   const { t } = useLocale();
   const [source, setSource] = useState<"optimized" | "original" | "failed">("optimized");
 
@@ -62,9 +64,15 @@ function PhotoImageInner({ photo, alt, sizes, eager = false, className = "", onN
       {...attrs}
       alt={alt}
       draggable={false}
-      className={`photo-in ${className}`}
-      onLoad={(e) => onNaturalSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
-      onError={() => setSource((s) => (s === "optimized" ? "original" : "failed"))}
+      className={className}
+      onLoad={(e) => {
+        onNaturalSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+        onSettled?.();
+      }}
+      onError={() => {
+        if (source === "original") onSettled?.();
+        setSource(source === "optimized" ? "original" : "failed");
+      }}
     />
   );
 }
@@ -81,6 +89,10 @@ interface FrameProps {
   className?: string;
   /** Clicks on the picture itself, as opposed to the empty room around it */
   onPictureClick?: React.MouseEventHandler<HTMLDivElement>;
+  /** A newer photo to load out of sight, ready to take over this frame without a flicker (see useSettledLatest) */
+  next?: PhotoRecord | null;
+  /** `photo` or `next` has finished loading */
+  onSettled?: (photo: PhotoRecord) => void;
 }
 
 /**
@@ -89,11 +101,15 @@ interface FrameProps {
  * where. There is no detection box, species or confidence to draw — the photos
  * carry no classifier output.
  */
-export function PhotoFrame({ photo, callsign, sizes, hud = "full", eager = false, selected = false, className = "", onPictureClick }: FrameProps) {
+export function PhotoFrame({ photo, callsign, sizes, hud = "full", eager = false, selected = false, className = "", onPictureClick, next = null, onSettled }: FrameProps) {
   // The decoded picture is the authority on its shape (it accounts for EXIF rotation); until it loads, go by what the phone reported.
-  const [natural, setNatural] = useState<{ id: string; ratio: number } | null>(null);
+  const [natural, setNatural] = useState<Record<string, number>>({});
   const reported = photo.width && photo.height ? photo.width / photo.height : null;
-  const ratio = (natural?.id === photo.id ? natural.ratio : null) ?? reported ?? 4 / 3;
+  const ratio = natural[photo.id] ?? reported ?? 4 / 3;
+
+  // `next` is mounted hidden beside `photo`, under its own key: when it becomes `photo`, the very same
+  // element — already decoded — simply turns visible.
+  const pictures = next && next.id !== photo.id ? [photo, next] : [photo];
 
   return (
     <div className={`stage ${className}`}>
@@ -102,16 +118,20 @@ export function PhotoFrame({ photo, callsign, sizes, hud = "full", eager = false
         style={{ "--ar": ratio } as CSSProperties}
         onClick={onPictureClick}
       >
-        <PhotoImage
-          photo={photo}
-          alt={`${callsign} ${formatDateUTC(photo.capturedAt)} ${formatTimeUTC(photo.capturedAt)}`}
-          sizes={sizes}
-          eager={eager}
-          className="absolute inset-0 h-full w-full object-contain"
-          onNaturalSize={(w, h) => {
-            if (w > 0 && h > 0) setNatural({ id: photo.id, ratio: w / h });
-          }}
-        />
+        {pictures.map((p) => (
+          <PhotoImage
+            key={p.id}
+            photo={p}
+            alt={p === photo ? `${callsign} ${formatDateUTC(p.capturedAt)} ${formatTimeUTC(p.capturedAt)}` : ""}
+            sizes={sizes}
+            eager={eager || p !== photo}
+            className={`absolute inset-0 h-full w-full object-contain ${p === photo ? "" : "invisible"}`}
+            onNaturalSize={(w, h) => {
+              if (w > 0 && h > 0) setNatural((prev) => ({ ...(photo.id in prev ? { [photo.id]: prev[photo.id] } : {}), [p.id]: w / h }));
+            }}
+            onSettled={() => onSettled?.(p)}
+          />
+        ))}
         {hud === "full" && <Hud photo={photo} callsign={callsign} />}
       </div>
     </div>

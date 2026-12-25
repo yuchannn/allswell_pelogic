@@ -17,6 +17,28 @@ export function useFullscreen() {
   return { active, supported: !!document.fullscreenEnabled, toggle };
 }
 
+/** A pointer left lying on a wall display is hidden once it has been still for a few seconds. */
+export function useIdlePointer(idleMs = 4000) {
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wake = () => {
+      root.classList.remove("pointer-idle");
+      clearTimeout(timer);
+      timer = setTimeout(() => root.classList.add("pointer-idle"), idleMs);
+    };
+    wake();
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      root.classList.remove("pointer-idle");
+    };
+  }, [idleMs]);
+}
+
 /**
  * Keeps the display from dimming or sleeping while the wall is showing. Browsers
  * only offer this on https or localhost, so a TV driven over plain http from

@@ -58,6 +58,12 @@ body {
   font-feature-settings: "tnum" 1;
 }
 
+/* Set by useIdlePointer: no mouse pointer parked on the wall display. */
+html.pointer-idle,
+html.pointer-idle * {
+  cursor: none !important;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
@@ -217,16 +223,4 @@ body {
   height: 1.7em;
   border: 0 solid rgb(235 245 255 / 0.85);
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8));
-}
-
-@keyframes photo-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.photo-in {
-  animation: photo-in 180ms ease-out both;
 }

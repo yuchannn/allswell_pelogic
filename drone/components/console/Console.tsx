@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FeedWall } from "@/components/feed/FeedWall";
 import { SnapshotViewer } from "@/components/snapshot/SnapshotViewer";
-import { useFullscreen, useScreenWakeLock } from "@/hooks/useFullscreen";
+import { useFullscreen, useIdlePointer, useScreenWakeLock } from "@/hooks/useDisplay";
 import { useNow } from "@/hooks/useNow";
 import { usePhotoFeed } from "@/hooks/usePhotoFeed";
 import { useStationStatus } from "@/hooks/useStationStatus";
@@ -11,13 +11,15 @@ import { useUiScale, useWallSettings } from "@/hooks/useWallSettings";
 import { droneKey } from "@/lib/photos/identity";
 import { isNewArrival } from "@/lib/photos/view";
 import { DetailPanel } from "./DetailPanel";
-import { DisplayPanel } from "./DisplayPanel";
 import { FleetPanel } from "./FleetPanel";
 import { Header } from "./Header";
 import { LocaleContext, makeLocaleCtx, useLocale } from "./LocaleContext";
 import { SightingsList } from "./SightingsList";
 import { StationCard } from "./StationCard";
 import { StatusBar } from "./StatusBar";
+
+/** Below this many rem of window width the side panels give way to the frames (the design is 80 rem wide) */
+const MIN_WIDTH_FOR_PANELS_REM = 68;
 
 /**
  * The ground-station wall. Everything on it comes from the photo store behind
@@ -28,10 +30,11 @@ export function Console() {
   const feed = usePhotoFeed();
   const { status: station, unavailable } = useStationStatus(feed.totalPhotos);
   const [settings, patchSettings] = useWallSettings();
-  const scale = useUiScale(settings.scale);
+  const ui = useUiScale(settings.scale);
   const now = useNow(feed.clockOffsetMs);
   const fullscreen = useFullscreen();
   useScreenWakeLock();
+  useIdlePointer();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Operator's explicit choice of drone for the big frame, stamped so a later arrival can outrank it */
@@ -72,7 +75,10 @@ export function Console() {
     setViewerOpen(true);
   }, []);
 
-  const { panels } = settings;
+  // At large text sizes the side panels would squeeze the frames to nothing; the photos win.
+  const roomForPanels = ui.widthRem >= MIN_WIDTH_FOR_PANELS_REM;
+  const panels = settings.panels && roomForPanels;
+  const wantPanels = settings.panels;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -90,7 +96,7 @@ export function Console() {
       } else if (e.key === "f" || e.key === "F") {
         if (selectedId) setViewerOpen((v) => !v);
       } else if (e.key === "p" || e.key === "P") {
-        patchSettings({ panels: !panels });
+        patchSettings({ panels: !wantPanels });
       } else if (!viewerOpen && /^[1-9]$/.test(e.key)) {
         const d = drones[Number(e.key) - 1];
         if (d) focusDrone(d.key);
@@ -98,7 +104,7 @@ export function Console() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step, viewerOpen, selectedId, drones, focusDrone, panels, patchSettings]);
+  }, [step, viewerOpen, selectedId, drones, focusDrone, wantPanels, patchSettings]);
 
   const newCount = photos.reduce((n, p) => n + (isNewArrival(p, now) ? 1 : 0), 0);
   const lastReceivedAt = drones.reduce<number | null>((m, d) => (d.lastReceivedAt !== null && (m === null || d.lastReceivedAt > m) ? d.lastReceivedAt : m), null);
@@ -116,7 +122,6 @@ export function Console() {
             <aside className="min-h-0 overflow-y-auto border-r border-line bg-panel">
               <StationCard station={station} totalPhotos={feed.totalPhotos} />
               <FleetPanel drones={drones} now={now} rosterConfigured={feed.rosterConfigured} focusedKey={focusedKey} onFocus={focusDrone} />
-              <DisplayPanel settings={settings} scale={scale} onChange={patchSettings} />
             </aside>
           )}
 
@@ -164,8 +169,10 @@ export function Console() {
           totalPhotos={feed.totalPhotos}
           dronesReporting={drones.filter((d) => d.photoCount > 0).length}
           droneCount={drones.length}
-          panels={panels}
-          onPanels={(visible) => patchSettings({ panels: visible })}
+          settings={settings}
+          ui={ui}
+          roomForPanels={roomForPanels}
+          onChange={patchSettings}
           fullscreen={fullscreen}
         />
 

@@ -26,11 +26,12 @@ export function Header({ now, newCount, onLocale }: Props) {
   const { t, locale } = useLocale();
   const localOffsetHours = -new Date(now).getTimezoneOffset() / 60;
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-line bg-panel px-4">
-      <div className="flex items-center gap-5">
+    // Secondary items drop out as the text grows (container queries), so nothing ever wraps or overlaps.
+    <header className="@container flex h-14 shrink-0 items-center justify-between gap-4 overflow-hidden border-b border-line bg-panel px-4 whitespace-nowrap">
+      <div className="flex min-w-0 items-center gap-5">
         <Logo />
-        <div className="h-7 w-px bg-line-2" />
-        <div className="leading-tight">
+        <div className="hidden h-7 w-px shrink-0 bg-line-2 @5xl:block" />
+        <div className="hidden min-w-0 leading-tight @5xl:block">
           <div className="text-base font-semibold text-text">
             {t("appTitle")}
             <span className="ml-2 text-xs font-normal text-muted">{locale === "zh-TW" ? "Aerial Fish Spotting" : "空中魚探"}</span>
@@ -39,9 +40,9 @@ export function Header({ now, newCount, onLocale }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center gap-5">
+      <div className="flex shrink-0 items-center gap-5">
         {newCount > 0 && (
-          <div className="flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1">
+          <div className="hidden items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1 @3xl:flex">
             <span className="blink inline-block h-2 w-2 rounded-full bg-accent" />
             <span className="readout text-sm font-semibold text-accent">
               {newCount} {t("newPhotos")}
@@ -51,7 +52,9 @@ export function Header({ now, newCount, onLocale }: Props) {
 
         <div className="readout flex items-center gap-4 text-sm">
           <Clock label={t("utc")} value={formatClock(now, 0)} primary />
-          <Clock label={`${t("localTime")} ${zoneLabel(localOffsetHours)}`} value={formatClock(now, localOffsetHours).slice(0, 5)} />
+          <span className="hidden @4xl:block">
+            <Clock label={`${t("localTime")} ${zoneLabel(localOffsetHours)}`} value={formatClock(now, localOffsetHours).slice(0, 5)} />
+          </span>
         </div>
 
         <div className="seg" role="group" aria-label={t("language")}>

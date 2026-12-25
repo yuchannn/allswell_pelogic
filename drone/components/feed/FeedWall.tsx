@@ -88,8 +88,18 @@ export function FeedWall({ loaded, drones, photos, now, layout, panels, focusedK
         </div>
       ) : (
         <div className="flex h-full w-full flex-col gap-2 p-2">
-          {/* one photo as large as the screen allows; the other drones stay in view as thumbnails */}
-          {tile(focused, true, `${stageVw}vw`, false)}
+          {/*
+            One photo as large as the screen allows; the other drones stay in view as thumbnails.
+            Every drone's large tile is kept mounted and only the focused one is visible, so when the
+            focus moves — by hand or by following the newest photo — its picture is already there.
+          */}
+          <div className="relative min-h-0 flex-1">
+            {drones.map((d) => (
+              <div key={d.key} className={`absolute inset-0 flex ${d === focused ? "" : "invisible"}`}>
+                {tile(d, true, `${stageVw}vw`, false)}
+              </div>
+            ))}
+          </div>
           <div className="grid h-[5.75rem] shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(others.length, 2)}, minmax(0, 1fr))` }}>
             {others.map((d) => (
               <DroneChip key={d.key} drone={d} index={drones.indexOf(d) + 1} now={now} onFocus={() => onFocus(d.key)} />

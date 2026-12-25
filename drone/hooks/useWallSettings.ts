@@ -95,24 +95,36 @@ export function fitScale(width: number, height: number): number {
   return clampScale(Math.max(1, Math.min(width / 1280, height / 720)));
 }
 
+export interface UiScale {
+  /** Scale in effect */
+  scale: number;
+  /** Largest scale this window can take before the frames run out of room */
+  max: number;
+  /** Width of the window in rem at this scale — what the layout actually has to work with */
+  widthRem: number;
+}
+
 /**
  * Applies the UI scale by sizing the root font: every dimension on the wall is in
  * `rem`, so this one number enlarges text, panels and frames together.
  */
-export function useUiScale(setting: number | null): number {
-  const [fit, setFit] = useState(() => fitScale(window.innerWidth, window.innerHeight));
+export function useUiScale(setting: number | null): UiScale {
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   useEffect(() => {
-    const onResize = () => setFit(fitScale(window.innerWidth, window.innerHeight));
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const scale = setting ?? fit;
+  const fit = fitScale(viewport.width, viewport.height);
+  // Beyond twice the fitted size two frames no longer have room side by side.
+  const max = clampScale(fit * 2);
+  const scale = Math.min(setting ?? fit, max);
   useEffect(() => {
     document.documentElement.style.setProperty("--ui-scale", String(scale));
     return () => {
       document.documentElement.style.removeProperty("--ui-scale");
     };
   }, [scale]);
-  return scale;
+  return { scale, max, widthRem: viewport.width / (16 * scale) };
 }
