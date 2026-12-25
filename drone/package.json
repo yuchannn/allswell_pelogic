@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sample-photos": "node scripts/send-sample-photos.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "next": "16.3.5",
