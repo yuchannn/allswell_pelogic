@@ -53,7 +53,7 @@ export async function startStation({ dataDir, env = {} }) {
   child.stderr.on("data", (d) => output.push(d.toString()));
   const url = `http://127.0.0.1:${port}`;
 
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + 45_000;
   for (;;) {
     if (child.exitCode !== null) throw new Error(`station exited early (${child.exitCode}):\n${output.join("")}`);
     try {
@@ -71,13 +71,13 @@ export async function startStation({ dataDir, env = {} }) {
   return {
     url,
     output,
-    /** Stop the station the way an operator would (SIGTERM). Resolves with how it went. */
-    async stop() {
+    /** Stop the station the way an operator would (SIGTERM), or at once with `force`. Resolves with how it went. */
+    async stop({ force = false } = {}) {
       if (child.exitCode !== null || child.signalCode !== null) return { ms: 0, forced: false };
       const started = Date.now();
-      let forced = false;
+      let forced = force;
       const exited = new Promise((r) => child.once("exit", r));
-      child.kill("SIGTERM");
+      child.kill(force ? "SIGKILL" : "SIGTERM");
       const timer = setTimeout(() => {
         forced = true;
         child.kill("SIGKILL");

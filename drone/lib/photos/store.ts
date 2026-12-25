@@ -520,18 +520,63 @@ export class PhotoStore {
   }
 }
 
+interface StoreSlot {
+  opening: Promise<PhotoStore>;
+  opened: boolean;
+  dataDir: string;
+  since: number;
+}
+
 /**
  * One store per process. It lives on `globalThis` because the route handlers are
  * bundled separately and, in development, re-evaluated on every edit — a
  * module-level variable would give each of them its own index.
  */
-const globalStore = globalThis as typeof globalThis & { __allswellPhotoStore?: Promise<PhotoStore> };
+const globalStore = globalThis as typeof globalThis & { __allswellPhotoStore?: StoreSlot };
 
-export function getStore(): Promise<PhotoStore> {
-  globalStore.__allswellPhotoStore ??= PhotoStore.open(loadConfig()).catch((err: unknown) => {
-    // Let the next request try again, e.g. after the data disk has been mounted.
-    globalStore.__allswellPhotoStore = undefined;
-    throw err;
+/** How long a request waits for a store that is still opening before it is told so */
+const OPEN_PATIENCE_MS = 5_000;
+
+/**
+ * The store, opened on first use. A store that has not opened within `patienceMs`
+ * — a data disk that does not answer, or a very large store still being read —
+ * is reported as unavailable instead of leaving the caller waiting for ever; the
+ * opening itself carries on, and later calls get the store once it is there.
+ */
+export function getStore(patienceMs = OPEN_PATIENCE_MS): Promise<PhotoStore> {
+  let slot = globalStore.__allswellPhotoStore;
+  if (!slot) {
+    const config = loadConfig();
+    const opened: StoreSlot = {
+      opened: false,
+      dataDir: config.dataDir,
+      since: Date.now(),
+      opening: PhotoStore.open(config).then(
+        (store) => {
+          opened.opened = true;
+          return store;
+        },
+        (err: unknown) => {
+          // Let the next request try again, e.g. after the data disk has been mounted.
+          if (globalStore.__allswellPhotoStore === opened) globalStore.__allswellPhotoStore = undefined;
+          throw err;
+        },
+      ),
+    };
+    slot = globalStore.__allswellPhotoStore = opened;
+  }
+  if (slot.opened) return slot.opening;
+
+  const { opening, dataDir, since } = slot;
+  return new Promise<PhotoStore>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new StoreUnavailableError(
+          `The photo store at ${dataDir} has not opened after ${Math.round((Date.now() - since) / 1000)} s. ` +
+            "If this does not clear by itself, check that its disk is connected and responding.",
+        ),
+      );
+    }, patienceMs);
+    opening.then(resolve, reject).finally(() => clearTimeout(timer));
   });
-  return globalStore.__allswellPhotoStore;
 }

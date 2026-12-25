@@ -207,6 +207,10 @@ automatically. The wall shows the free disk space, and the station refuses uploa
 200 MB is left. To start a mission with an empty wall, stop the station and either move `data/` away or
 start with `WALL_DATA_DIR` pointing at a new directory. One station process uses a data directory at a time.
 
+If the data directory cannot be used, or its disk does not answer, the station still starts. It says so in
+its log, the wall shows the reason in a red banner, and uploads are refused with `503` (the phones keep
+retrying). Once the directory can be used, the station carries on without a restart.
+
 The screen-sized renditions the wall displays are cached under `.next/cache/images` (1 GB at most) and can be
 deleted at any time; they are made again from the stored JPEGs when needed.
 

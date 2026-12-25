@@ -4,10 +4,17 @@ import { getStore } from "./store";
 
 const LOG = "[ground-station]";
 
+/**
+ * Start-up waits this long for the photo store. Reading a large store takes a
+ * while and is worth waiting for; a disk that never answers must not keep the
+ * station from coming up and saying so.
+ */
+const STARTUP_PATIENCE_MS = 15_000;
+
 export async function announceStation(): Promise<void> {
   let store;
   try {
-    store = await getStore();
+    store = await getStore(STARTUP_PATIENCE_MS);
   } catch (err) {
     // Keep serving: the wall shows this same message instead of an empty screen.
     console.error(`${LOG} PHOTO STORE UNAVAILABLE — uploads will be refused until this is fixed.`);
