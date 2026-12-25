@@ -2,25 +2,14 @@
  * GET /api/status — how the ground station itself is doing: where it listens,
  * where it stores, how much room is left, and what it has accepted or refused.
  */
-import os from "node:os";
 import type { NextRequest } from "next/server";
 import { loadConfig } from "@/lib/photos/config";
 import { UPLOAD_PATH } from "@/lib/photos/contract";
+import { LOOPBACK_WARNING, reachability } from "@/lib/photos/network";
 import { getStore, StoreUnavailableError } from "@/lib/photos/store";
-import type { StationAddress, StationStatus } from "@/lib/photos/types";
+import type { StationStatus } from "@/lib/photos/types";
 
 export const dynamic = "force-dynamic";
-
-/** Non-loopback IPv4 addresses: what a phone on the mesh could be pointed at. */
-function addresses(): StationAddress[] {
-  const out: StationAddress[] = [];
-  for (const [iface, list] of Object.entries(os.networkInterfaces())) {
-    for (const a of list ?? []) {
-      if (a.family === "IPv4" && !a.internal) out.push({ iface, address: a.address });
-    }
-  }
-  return out;
-}
 
 function listeningPort(request: NextRequest): number | null {
   // `next start` / `next dev` export the port they bound; fall back to the one this request came in on.
@@ -49,13 +38,14 @@ export async function GET(request: NextRequest): Promise<Response> {
     );
   }
 
+  const reach = reachability();
   const status: StationStatus = {
     serverTime: Date.now(),
     bootId: store.bootId,
     startedAt: store.startedAt,
     demo: store.config.demo,
     port: listeningPort(request),
-    addresses: addresses(),
+    addresses: reach.addresses,
     uploadPath: UPLOAD_PATH,
     dataDir: store.config.dataDir,
     disk: await store.diskSpace(),
@@ -64,7 +54,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     counters: { ...store.counters },
     lastRejection: store.lastRejection,
     rosterConfigured: store.config.roster.length > 0,
-    configWarnings: store.config.warnings,
+    configWarnings: reach.loopbackOnly ? [LOOPBACK_WARNING, ...store.config.warnings] : store.config.warnings,
   };
   return Response.json(status, { headers });
 }
