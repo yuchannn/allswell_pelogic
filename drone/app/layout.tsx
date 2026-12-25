@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Allswell × 穩發 · 空中魚探 無人機畫面 Drone Feeds",
+  title: "Allswell × 穩發 · 空中魚探 地面站照片牆 Ground Station",
   description:
-    "Fishing-master feed wall: latest Allswell VTOL drone captures and fish-school alerts aboard Win Far (穩發) purse seiners.",
+    "Ground-station photo wall: the photos Allswell drones take and send down over the mesh radio, shown per aircraft with capture time and position.",
   applicationName: "Allswell × 穩發 空中魚探",
 };
 

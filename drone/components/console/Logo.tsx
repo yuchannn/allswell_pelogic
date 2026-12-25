@@ -19,11 +19,11 @@ export function Logo() {
     <div className="flex items-center gap-3 select-none">
       <DeltaMark className="h-7 w-7 drop-shadow-[0_0_10px_rgba(63,211,255,0.45)]" />
       <div className="flex items-baseline gap-2.5 leading-none">
-        <span className="text-[17px] font-bold tracking-[0.22em] text-text">ALLSWELL</span>
-        <span className="text-[13px] text-dim">×</span>
+        <span className="text-[1.0625rem] font-bold tracking-[0.22em] text-text">ALLSWELL</span>
+        <span className="text-[0.8125rem] text-dim">×</span>
         <span className="flex items-baseline gap-1.5">
-          <span className="text-[19px] font-bold tracking-[0.08em] text-text">穩發</span>
-          <span className="text-[9px] font-semibold tracking-[0.2em] text-muted">WIN FAR</span>
+          <span className="text-[1.1875rem] font-bold tracking-[0.08em] text-text">穩發</span>
+          <span className="text-[0.625rem] font-semibold tracking-[0.2em] text-muted">WIN FAR</span>
         </span>
       </div>
     </div>

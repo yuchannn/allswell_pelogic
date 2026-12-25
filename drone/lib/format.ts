@@ -1,5 +1,3 @@
-import type { GeoPoint } from "./types";
-
 export type Locale = "zh-TW" | "en";
 
 /** DD°MM.mmm' H — the notation mariners actually read off a plotter. */
@@ -19,34 +17,28 @@ export function formatLon(lon: number, decimals = 3): string {
   return `${d.toString().padStart(3, "0")}°${m.toFixed(decimals).padStart(3 + decimals, "0")}′${h}`;
 }
 
-export function formatPosition(p: GeoPoint): string {
-  return `${formatLat(p.lat)}  ${formatLon(p.lon)}`;
-}
-
 export function formatBearing(deg: number): string {
   return `${Math.round(((deg % 360) + 360) % 360)
     .toString()
     .padStart(3, "0")}°`;
 }
 
-export function formatRange(nm: number): string {
-  if (nm < 10) return `${nm.toFixed(1)} nm`;
-  return `${nm.toFixed(0)} nm`;
-}
-
-/** Relative age like "4m", "1h 12m" — compact for the plan display. */
+/** Relative age like "4m", "1h 12m" — compact for tiles and lists. */
 export function formatAgeShort(ageMs: number, locale: Locale): string {
   const s = Math.max(0, Math.floor(ageMs / 1000));
   const m = Math.floor(s / 60);
   const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
   if (locale === "zh-TW") {
     if (s < 60) return `${s}秒`;
     if (m < 60) return `${m}分`;
-    return `${h}時${(m % 60).toString().padStart(2, "0")}分`;
+    if (h < 48) return `${h}時${(m % 60).toString().padStart(2, "0")}分`;
+    return `${d}天`;
   }
   if (s < 60) return `${s}s`;
   if (m < 60) return `${m}m`;
-  return `${h}h ${(m % 60).toString().padStart(2, "0")}m`;
+  if (h < 48) return `${h}h ${(m % 60).toString().padStart(2, "0")}m`;
+  return `${d}d`;
 }
 
 /** Sentence form like "12 min ago" / "12 分鐘前". */
@@ -54,14 +46,17 @@ export function formatAgeLong(ageMs: number, locale: Locale): string {
   const s = Math.max(0, Math.floor(ageMs / 1000));
   const m = Math.floor(s / 60);
   const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
   if (locale === "zh-TW") {
     if (s < 60) return `${s} 秒前`;
     if (m < 60) return `${m} 分鐘前`;
-    return `${h} 小時 ${m % 60} 分前`;
+    if (h < 48) return `${h} 小時 ${m % 60} 分前`;
+    return `${d} 天前`;
   }
   if (s < 60) return `${s} sec ago`;
   if (m < 60) return `${m} min ago`;
-  return `${h} h ${m % 60} min ago`;
+  if (h < 48) return `${h} h ${m % 60} min ago`;
+  return `${d} days ago`;
 }
 
 export function formatClock(epochMs: number, tzOffsetHours: number): string {
@@ -86,12 +81,32 @@ export function formatTimeUTC(epochMs: number, withSeconds = true): string {
   return withSeconds ? `${hm}:${d.getUTCSeconds().toString().padStart(2, "0")}Z` : `${hm}Z`;
 }
 
-export function formatPct(v: number): string {
-  return `${Math.round(v * 100)}%`;
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = bytes / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
 }
 
-export function formatDurationHM(ms: number): string {
-  const m = Math.max(0, Math.floor(ms / 60000));
-  const h = Math.floor(m / 60);
-  return `${h}:${(m % 60).toString().padStart(2, "0")}`;
+/** A duration such as the time a photo took to reach the ground: "0.8 s", "42 s", "3 min", "2 h 05 min". */
+export function formatDuration(ms: number): string {
+  const s = Math.abs(ms) / 1000;
+  if (s < 10) return `${s.toFixed(1)} s`;
+  if (s < 60) return `${Math.round(s)} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${(m % 60).toString().padStart(2, "0")} min`;
+}
+
+/** Shorten a long identifier in the middle, where it carries the least information. */
+export function middleEllipsis(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = Math.ceil((max - 1) / 2);
+  const tail = Math.floor((max - 1) / 2);
+  return `${text.slice(0, head)}…${text.slice(text.length - tail)}`;
 }

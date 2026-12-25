@@ -1,103 +1,133 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Layout } from "@/components/console/FiltersPanel";
-import type { AlertsHandle } from "@/hooks/useAlerts";
-import type { Detection, SimState } from "@/lib/types";
-import { AlertLog } from "./AlertLog";
-import { AlertStack } from "./AlertStack";
-import { DroneTile } from "./DroneTile";
+import { useLocale } from "@/components/console/LocaleContext";
+import { DeltaMark } from "@/components/console/Logo";
+import type { Layout } from "@/hooks/useWallSettings";
+import { droneKey } from "@/lib/photos/identity";
+import type { DroneSummary, PhotoRecord, StationStatus } from "@/lib/photos/types";
+import { uploadUrls } from "@/lib/photos/view";
+import { DroneChip, DroneTile } from "./DroneTile";
 
 interface Props {
-  state: SimState;
-  /** Detections that pass the operator's filters */
-  detections: Detection[];
+  /** False until the ground station has answered for the first time */
+  loaded: boolean;
+  drones: DroneSummary[];
+  /** Newest first */
+  photos: PhotoRecord[];
+  now: number;
   layout: Layout;
-  /** Drone shown large (focus) / outlined (grid). Always resolved by the console. */
-  focusedId: string;
+  /** Side panels visible — the frames then share the screen with them */
+  panels: boolean;
+  /** Drone shown large (focus) / outlined (grid) */
+  focusedKey: string | null;
   selectedId: string | null;
-  alerts: AlertsHandle;
+  rosterConfigured: boolean;
+  station: StationStatus | null;
   onSelect: (id: string) => void;
-  onFocus: (id: string) => void;
+  onFocus: (key: string) => void;
   onExpand: (id: string) => void;
-  onViewAlert: (id: string) => void;
 }
 
 /**
- * The centre stage: the fleet's camera frames instead of a plan display. Every
- * drone gets a tile with its latest capture; new detections float in as alerts.
+ * The centre stage: one tile per aircraft, each showing the newest photo that
+ * aircraft has delivered.
  */
-export function FeedWall({ state, detections, layout, focusedId, selectedId, alerts, onSelect, onFocus, onExpand, onViewAlert }: Props) {
-  const { drones } = state;
-
-  // Captures per aircraft, newest first
+export function FeedWall({ loaded, drones, photos, now, layout, panels, focusedKey, selectedId, rosterConfigured, station, onSelect, onFocus, onExpand }: Props) {
+  // Photos per tile, newest first (the feed is already in that order)
   const byDrone = useMemo(() => {
-    const m = new Map<string, Detection[]>();
-    for (const d of drones) m.set(d.id, []);
-    for (const det of detections) m.get(det.droneId)?.push(det);
-    for (const list of m.values()) list.sort((a, b) => b.capturedAt - a.capturedAt);
+    const m = new Map<string, PhotoRecord[]>();
+    for (const p of photos) {
+      const key = droneKey(p.droneId, p.systemId);
+      const list = m.get(key);
+      if (list) list.push(p);
+      else m.set(key, [p]);
+    }
     return m;
-  }, [drones, detections]);
+  }, [photos]);
 
-  // A tile is "alerting" when the frame it shows still has an unacknowledged alert
-  const alertingIds = useMemo(() => new Set(alerts.log.filter((a) => !a.acked).map((a) => a.id)), [alerts.log]);
+  if (!drones.length) return <Waiting loaded={loaded} station={station} />;
 
-  const tile = (id: string, size: "large" | "medium" | "small") => {
-    const idx = drones.findIndex((d) => d.id === id);
-    const drone = drones[idx];
-    const captures = byDrone.get(id) ?? [];
-    const latest = captures[0];
-    return (
-      <DroneTile
-        key={id}
-        drone={drone}
-        index={idx + 1}
-        state={state}
-        captures={captures}
-        selectedId={selectedId}
-        focused={id === focusedId}
-        alerting={!!latest && alertingIds.has(latest.id)}
-        size={size}
-        // the large frame takes whatever height the strip leaves
-        className={size === "large" ? "flex-1" : ""}
-        onSelect={onSelect}
-        onFocus={() => onFocus(id)}
-        onExpand={onExpand}
-      />
-    );
-  };
+  // Share of the screen's width the frames have to themselves, for choosing image renditions
+  const stageVw = panels ? 56 : 100;
+  const cols = drones.length <= 1 ? 1 : drones.length <= 4 ? 2 : 3;
+  const rows = Math.ceil(drones.length / cols);
 
-  const logProps = {
-    log: alerts.log,
-    unacked: alerts.unacked,
-    state,
-    selectedId,
-    onSelect,
-    onAck: alerts.ack,
-    onAckAll: alerts.ackAll,
-  };
+  const tile = (drone: DroneSummary, large: boolean, sizes: string, earlier: boolean) => (
+    <DroneTile
+      key={drone.key}
+      drone={drone}
+      index={drones.indexOf(drone) + 1}
+      photos={byDrone.get(drone.key) ?? []}
+      now={now}
+      selectedId={selectedId}
+      focused={drone.key === focusedKey}
+      large={large}
+      earlier={earlier}
+      sizes={sizes}
+      flagUnlisted={rosterConfigured && !drone.listed}
+      className={large ? "flex-1" : ""}
+      onSelect={onSelect}
+      onFocus={() => onFocus(drone.key)}
+      onExpand={onExpand}
+    />
+  );
+
+  const focused = drones.find((d) => d.key === focusedKey) ?? drones[0];
+  const others = drones.filter((d) => d !== focused);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-bg">
-      {layout === "grid" ? (
+    <div className="h-full w-full overflow-hidden bg-bg">
+      {layout === "grid" || drones.length === 1 ? (
         <div
-          className="grid h-full w-full grid-cols-2 gap-2 p-2"
-          style={{ gridTemplateRows: `repeat(${Math.ceil((drones.length + 1) / 2)}, minmax(0, 1fr))` }}
+          className="grid h-full w-full gap-2 p-2"
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}
         >
-          {drones.map((d) => tile(d.id, "medium"))}
-          <AlertLog {...logProps} />
+          {/* a single row of tiles is tall: the room under each frame goes to that drone's earlier photos */}
+          {drones.map((d) => tile(d, false, `${Math.ceil(stageVw / cols)}vw`, rows === 1))}
         </div>
       ) : (
         <div className="flex h-full w-full flex-col gap-2 p-2">
-          {tile(focusedId, "large")}
-          <div className="grid h-[172px] shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${drones.length}, minmax(0, 1fr))` }}>
-            {drones.filter((d) => d.id !== focusedId).map((d) => tile(d.id, "small"))}
-            <AlertLog {...logProps} compact />
+          {/* one photo as large as the screen allows; the other drones stay in view as thumbnails */}
+          {tile(focused, true, `${stageVw}vw`, false)}
+          <div className="grid h-[5.75rem] shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(others.length, 2)}, minmax(0, 1fr))` }}>
+            {others.map((d) => (
+              <DroneChip key={d.key} drone={d} index={drones.indexOf(d) + 1} now={now} onFocus={() => onFocus(d.key)} />
+            ))}
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      <AlertStack toasts={alerts.toasts} unacked={alerts.unacked} state={state} onView={onViewAlert} onAck={alerts.ack} onAckAll={alerts.ackAll} />
+/** Nothing to show yet: say so, and say where the phones should send their photos. */
+function Waiting({ loaded, station }: { loaded: boolean; station: StationStatus | null }) {
+  const { t } = useLocale();
+  const urls = uploadUrls(station);
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-bg p-6">
+      <div className="flex max-w-[44rem] flex-col items-center gap-4 rounded-md border border-dashed border-line-2 bg-panel-2 px-10 py-8 text-center">
+        <DeltaMark className="h-12 w-12 opacity-80" />
+        {loaded ? (
+          <>
+            <h2 className="text-2xl font-semibold text-text">{t("waitingTitle")}</h2>
+            <p className="text-base leading-relaxed text-muted">{t("waitingBody")}</p>
+            {urls.length > 0 && (
+              <div className="mt-1 flex flex-col items-center gap-1.5">
+                <span className="panel-title">{t("uploadUrl")}</span>
+                {urls.map((u) => (
+                  <span key={u} className="readout text-xl font-semibold text-accent select-all">
+                    {u}
+                  </span>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="readout text-base tracking-wider text-muted">{t("connecting")}</p>
+        )}
+      </div>
     </div>
   );
 }
