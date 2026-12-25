@@ -7,7 +7,7 @@ import { useFullscreen, useIdlePointer, useScreenWakeLock } from "@/hooks/useDis
 import { useNow } from "@/hooks/useNow";
 import { usePhotoFeed } from "@/hooks/usePhotoFeed";
 import { useStationStatus } from "@/hooks/useStationStatus";
-import { useUiScale, useWallSettings } from "@/hooks/useWallSettings";
+import { useUiScale, useWallSettings, type WallSettings } from "@/hooks/useWallSettings";
 import { droneKey } from "@/lib/photos/identity";
 import { isNewArrival } from "@/lib/photos/view";
 import { DetailPanel } from "./DetailPanel";
@@ -49,16 +49,27 @@ export function Console() {
   const selectedIndex = selected ? photos.indexOf(selected) : -1;
 
   // Which drone owns the big frame: whichever happened last — the operator's pick or, with
-  // follow-newest on, a photo arriving — else the drone with the newest photo.
+  // follow-newest on, a photo arriving. Before either has happened on this screen: the drone
+  // with the newest photo when following, otherwise the first drone that has delivered one,
+  // so that with follow-newest off the frame stays where it is.
   const arrival = settings.followNewest ? feed.lastArrival : null;
   const isTile = (key: string) => drones.some((d) => d.key === key);
   const focusedKey =
     (arrival && (!pick || arrival.at > pick.at) && isTile(arrival.droneKey) ? arrival.droneKey : null) ??
     (pick && isTile(pick.key) ? pick.key : null) ??
-    (photos[0] ? droneKey(photos[0].droneId, photos[0].systemId) : null) ??
+    (settings.followNewest && photos[0] ? droneKey(photos[0].droneId, photos[0].systemId) : null) ??
+    drones.find((d) => d.photoCount > 0)?.key ??
     drones[0]?.key ??
     null;
   const focusDrone = useCallback((key: string) => setPick({ key, at: Date.now() }), []);
+  const changeSettings = useCallback(
+    (patch: Partial<WallSettings>) => {
+      // Turning follow-newest off means "stay on this drone": the one in the big frame right now becomes the operator's pick.
+      if (patch.followNewest === false && focusedKey) setPick({ key: focusedKey, at: Date.now() });
+      patchSettings(patch);
+    },
+    [focusedKey, patchSettings],
+  );
 
   const step = useCallback(
     (dir: 1 | -1) => {
@@ -173,7 +184,7 @@ export function Console() {
           settings={settings}
           ui={ui}
           roomForPanels={roomForPanels}
-          onChange={patchSettings}
+          onChange={changeSettings}
           fullscreen={fullscreen}
         />
 

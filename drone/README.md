@@ -156,8 +156,9 @@ chromium --kiosk --app="http://10.223.0.10:3000/?panels=0"
   720p, 1080p or 4K TV. `A−` / `A+` at the bottom right make everything larger or smaller; `Auto` returns to
   the fitted size. When the text gets too large for them, the side panels give way to the photos.
 - **Layout.** `Grid` shows every drone at equal size; with one or two drones there is room underneath each
-  for its earlier photos. `Focus` shows one photo as large as the screen allows, the other drones as
-  thumbnails below it, and with `Follow newest` on it switches to whichever drone delivered last.
+  for its earlier photos. `Focus` shows one photo as large as the screen allows and the other drones as
+  thumbnails below it. With `Follow newest` on, the large frame switches to whichever drone delivered last;
+  with it off, it stays on the drone you choose (click its thumbnail, or press its number).
   `Side panels` (or P) hides the fleet and sightings panels and leaves the screen to the photos.
 - **What a tile shows.** Callsign and system id; the newest photo with a camera-style overlay (drone, capture
   date and time in UTC, position, and altitude and heading when the phone sent them); underneath, the capture
