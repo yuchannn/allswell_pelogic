@@ -20,7 +20,7 @@ const en = {
   sinceStart: "Since this ground station started",
   duplicates: "Duplicates",
   rejected: "Refused",
-  diskFree: "Free disk",
+  diskFree: "Free",
   lastRejection: "Last refused upload",
 
   // fleet
@@ -28,6 +28,7 @@ const en = {
   lastPhoto: "Last photo",
   position: "Position",
   positionUnknown: "Unknown",
+  noPosition: "Position unknown",
   altitude: "Alt",
   heading: "HDG",
   photos: "Photos",
@@ -132,6 +133,7 @@ const zhTW: Record<I18nKey, string> = {
   lastPhoto: "最新照片",
   position: "位置",
   positionUnknown: "不明",
+  noPosition: "位置不明",
   altitude: "高度",
   heading: "航向",
   photos: "照片",

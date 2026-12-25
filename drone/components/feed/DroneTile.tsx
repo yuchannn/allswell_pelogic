@@ -68,6 +68,11 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
   const isNew = latest !== null && isNewArrival(latest, now);
   const shownSelected = latest !== null && latest.id === selectedId;
   const identityClash = drone.otherSystemIds.length > 0 || drone.otherCallsigns.length > 0;
+  const warnings = [
+    flagUnlisted ? t("unlisted") : "",
+    drone.otherSystemIds.length ? `${t("alsoSystemIds")} ${drone.otherSystemIds.join(", ")}` : "",
+    drone.otherCallsigns.length ? `${t("alsoCallsigns")} ${drone.otherCallsigns.join(", ")}` : "",
+  ].filter(Boolean);
 
   const borderClass = arriving ? "alert-ring" : focused ? "border-accent-2/70" : shownSelected ? "border-line-2" : "border-line";
 
@@ -87,22 +92,24 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
       <header className="@container flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-2.5 whitespace-nowrap">
         <div className="flex min-w-0 items-center gap-2">
           <DroneMark reporting={reporting} className="h-4 w-4" />
-          <span className="readout truncate text-lg font-semibold text-text">{drone.callsign}</span>
+          {/* the callsign is the last thing to give way; only a very long one is cut */}
+          <span className="readout max-w-[70%] shrink-0 truncate text-lg font-semibold text-text">{drone.callsign}</span>
           <span className="readout hidden text-2xs text-dim @[15rem]:inline">{index}</span>
           <span className="tag shrink-0 border border-line-2 bg-panel-3 text-muted">SYS {drone.systemId}</span>
-          {flagUnlisted && <span className="tag border border-warn/50 bg-warn/10 text-warn">{t("unlisted")}</span>}
-          {identityClash && (
-            <span
-              className="tag border border-warn/50 bg-warn/10 text-warn"
-              title={[
-                drone.otherSystemIds.length ? `${t("alsoSystemIds")} ${drone.otherSystemIds.join(", ")}` : "",
-                drone.otherCallsigns.length ? `${t("alsoCallsigns")} ${drone.otherCallsigns.join(", ")}` : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              ⚠ ID
-            </span>
+          {warnings.length > 0 && (
+            <>
+              <span className="hidden min-w-0 items-center gap-2 @[22rem]:flex">
+                {flagUnlisted && <span className="tag border border-warn/50 bg-warn/10 text-warn">{t("unlisted")}</span>}
+                {identityClash && (
+                  <span className="tag border border-warn/50 bg-warn/10 text-warn" title={warnings.join(" · ")}>
+                    ⚠ ID
+                  </span>
+                )}
+              </span>
+              <span className="tag shrink-0 border border-warn/50 bg-warn/10 text-warn @[22rem]:hidden" title={warnings.join(" · ")}>
+                ⚠
+              </span>
+            </>
           )}
         </div>
 
@@ -112,9 +119,11 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
           </span>
           <div className="flex items-center gap-1">
             {!large && (
-              <IconBtn label={t("focusDrone")} onClick={onFocus}>
-                ⤢
-              </IconBtn>
+              <span className="hidden @[15rem]:block">
+                <IconBtn label={t("focusDrone")} onClick={onFocus}>
+                  ⤢
+                </IconBtn>
+              </span>
             )}
             {latest && (
               <span className="hidden @[16rem]:block">
@@ -163,19 +172,21 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
           <>
             <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
               <div className="flex min-w-0 items-baseline gap-2">
-                {isNew && <span className="tag blink shrink-0 self-center bg-accent text-bg">{t("newTag")}</span>}
+                {isNew && <span className="tag blink hidden shrink-0 self-center bg-accent text-bg @[14rem]:inline-flex">{t("newTag")}</span>}
                 <span className="readout text-xl font-semibold text-text">{formatTimeUTC(latest.capturedAt)}</span>
                 <span className="readout hidden truncate text-xs text-dim @[20rem]:inline">{formatDateUTC(latest.capturedAt)}</span>
               </div>
-              <span className="readout shrink-0 text-base font-semibold" style={{ color: ageColor(ageMs) }}>
-                {clockAhead(latest) && (
-                  <span className="tag mr-1.5 border border-warn/50 bg-warn/10 align-middle text-warn" title={t("clockSkew")}>
-                    {t("clockSkewTag")}
-                  </span>
-                )}
-                <span className="hidden @[15rem]:inline">{formatAgeLong(ageMs, locale)}</span>
-                <span className="@[15rem]:hidden">{formatAgeShort(ageMs, locale)}</span>
-              </span>
+              {clockAhead(latest) ? (
+                // the phone's clock is ahead of the station's: an age computed from it would be fiction
+                <span className="tag shrink-0 self-center border border-warn/50 bg-warn/10 text-warn" title={t("clockSkew")}>
+                  {t("clockSkewTag")}
+                </span>
+              ) : (
+                <span className="readout shrink-0 text-base font-semibold" style={{ color: ageColor(ageMs) }}>
+                  <span className="hidden @[15rem]:inline">{formatAgeLong(ageMs, locale)}</span>
+                  <span className="@[15rem]:hidden">{formatAgeShort(ageMs, locale)}</span>
+                </span>
+              )}
             </div>
             <div className="readout mt-0.5 flex items-baseline justify-between gap-3 text-sm">
               {latest.position ? (
@@ -185,9 +196,7 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
                   <span className="whitespace-nowrap">{formatLon(latest.position.lon)}</span>
                 </span>
               ) : (
-                <span className="text-warn">
-                  {t("position")} {t("positionUnknown")}
-                </span>
+                <span className="text-warn">{t("noPosition")}</span>
               )}
               {/* altitude and heading join the position only where the tile is wide enough */}
               <span className="hidden shrink-0 text-xs whitespace-nowrap text-muted @md:inline">
@@ -230,41 +239,46 @@ export function DroneChip({ drone, index, now, onFocus }: ChipProps) {
       onClick={onFocus}
       title={`${t("focusDrone")} · ${index}`}
       aria-label={`${drone.callsign} · ${t("focusDrone")}`}
-      className={`flex min-h-0 min-w-0 items-stretch gap-2.5 overflow-hidden rounded-md border bg-panel-2 p-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+      className={`@container flex min-h-0 min-w-0 items-stretch gap-2.5 overflow-hidden rounded-md border bg-panel-2 p-1.5 text-left whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
         arriving ? "alert-ring" : "border-line hover:border-line-2"
       }`}
       style={arriving ? ARRIVING_STYLE : undefined}
     >
-      <span className="block aspect-[4/3] h-full shrink-0 overflow-hidden rounded bg-black">
+      {/* with many drones the chips get narrow: the thumbnail goes first, then the lesser labels */}
+      <span className="hidden aspect-[4/3] h-full shrink-0 overflow-hidden rounded bg-black @[15rem]:block">
         {latest ? (
           <PhotoFrame photo={latest} callsign={drone.callsign} sizes="12vw" hud="none" eager className="h-full w-full" next={pending} onSettled={settle} />
         ) : (
-          <span className="flex h-full w-full items-center justify-center rounded border border-dashed border-line-2 px-1 text-center text-2xs text-muted">{t("noPhotoFrame")}</span>
+          <span className="flex h-full w-full items-center justify-center rounded border border-dashed border-line-2 px-1 text-center text-2xs whitespace-normal text-muted">
+            {t("noPhotoFrame")}
+          </span>
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
         <span className="flex items-center gap-1.5">
           <DroneMark reporting={reporting} className="h-3.5 w-3.5" />
-          <span className="readout truncate text-base font-semibold text-text">{drone.callsign}</span>
-          <span className="readout text-2xs text-dim">{index}</span>
-          <span className="tag border border-line-2 bg-panel-3 text-muted">SYS {drone.systemId}</span>
-          {latest && isNewArrival(latest, now) && <span className="tag blink bg-accent text-bg">{t("newTag")}</span>}
+          <span className="readout max-w-[60%] shrink-0 truncate text-base font-semibold text-text">{drone.callsign}</span>
+          <span className="readout hidden text-2xs text-dim @[15rem]:inline">{index}</span>
+          {/* two chips may share a callsign; the system id is what tells them apart, so it outlasts the NEW tag */}
+          <span className="tag shrink-0 border border-line-2 bg-panel-3 text-muted">SYS {drone.systemId}</span>
+          {latest && isNewArrival(latest, now) && <span className="tag blink hidden bg-accent text-bg @[12rem]:inline-flex">{t("newTag")}</span>}
         </span>
         {latest ? (
           <>
             <span className="readout flex items-baseline gap-2 text-sm text-text">
               {formatTimeUTC(latest.capturedAt)}
-              <span className="font-semibold" style={{ color: ageColor(ageMs) }}>
-                {formatAgeShort(ageMs, locale)}
-              </span>
-              {clockAhead(latest) && (
+              {clockAhead(latest) ? (
                 <span className="text-2xs text-warn" title={t("clockSkew")}>
                   {t("clockSkewTag")}
+                </span>
+              ) : (
+                <span className="font-semibold" style={{ color: ageColor(ageMs) }}>
+                  {formatAgeShort(ageMs, locale)}
                 </span>
               )}
             </span>
             <span className="readout truncate text-xs text-muted">
-              {latest.position ? `${formatLat(latest.position.lat)} ${formatLon(latest.position.lon)}` : <span className="text-warn">{`${t("position")} ${t("positionUnknown")}`}</span>}
+              {latest.position ? `${formatLat(latest.position.lat)} ${formatLon(latest.position.lon)}` : <span className="text-warn">{t("noPosition")}</span>}
             </span>
           </>
         ) : (

@@ -63,6 +63,7 @@ function DroneCard({
   const sinceReceived = d.lastReceivedAt !== null ? now - d.lastReceivedAt : null;
   const reporting = sinceReceived !== null && sinceReceived < AGE.freshMs;
   const ageMs = latest ? now - latest.capturedAt : 0;
+  const skewed = latest !== null && clockAhead(latest);
 
   return (
     <div
@@ -96,7 +97,8 @@ function DroneCard({
       {latest ? (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           <Row k={t("lastPhoto")}>
-            {formatTimeUTC(latest.capturedAt)} <span style={{ color: ageColor(ageMs) }}>· {formatAgeShort(ageMs, locale)}</span>
+            {formatTimeUTC(latest.capturedAt)}
+            {!skewed && <span style={{ color: ageColor(ageMs) }}> · {formatAgeShort(ageMs, locale)}</span>}
           </Row>
           <Row k={t("position")}>
             {latest.position ? (
@@ -117,22 +119,16 @@ function DroneCard({
                 .join(" · ")}
             </Row>
           )}
-          <Row k={t("photos")}>
-            {d.photoCount}
-            {clockAhead(latest) && (
-              <span className="ml-2 text-warn" title={t("clockSkew")}>
-                {t("clockSkewTag")}
-              </span>
-            )}
-          </Row>
+          <Row k={t("photos")}>{d.photoCount}</Row>
         </dl>
       ) : (
         <div className="mt-2 text-xs text-muted">{t("noPhotosYet")}</div>
       )}
 
-      {(flagUnlisted || d.otherSystemIds.length > 0 || d.otherCallsigns.length > 0) && (
+      {(flagUnlisted || skewed || d.otherSystemIds.length > 0 || d.otherCallsigns.length > 0) && (
         <ul className="mt-2 flex flex-col gap-0.5 text-2xs leading-snug text-warn">
           {flagUnlisted && <li>⚠ {t("unlisted")}</li>}
+          {skewed && <li>⚠ {t("clockSkew")}</li>}
           {d.otherSystemIds.length > 0 && (
             <li>
               ⚠ {t("alsoSystemIds")} <span className="readout">{d.otherSystemIds.join(", ")}</span>

@@ -102,11 +102,3 @@ export function formatDuration(ms: number): string {
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)} h ${(m % 60).toString().padStart(2, "0")} min`;
 }
-
-/** Shorten a long identifier in the middle, where it carries the least information. */
-export function middleEllipsis(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const head = Math.ceil((max - 1) / 2);
-  const tail = Math.floor((max - 1) / 2);
-  return `${text.slice(0, head)}…${text.slice(text.length - tail)}`;
-}

@@ -137,7 +137,8 @@ export function Console() {
               selectedId={selectedId}
               rosterConfigured={feed.rosterConfigured}
               station={station}
-              onSelect={setSelectedId}
+              // with the side panels hidden there is no detail panel to select into: open the photo itself
+              onSelect={panels ? setSelectedId : expand}
               onFocus={focusDrone}
               onExpand={expand}
             />

@@ -103,8 +103,8 @@ export function SnapshotViewer({ photo, now, position, count, fullscreen, onClos
         <Stat label={t("captured")} value={formatTimeUTC(photo.capturedAt)} sub={formatDateUTC(photo.capturedAt)} big />
         <Stat
           label={t("photoAge")}
-          value={<span style={{ color: ageColor(ageMs) }}>{formatAgeLong(ageMs, locale)}</span>}
-          sub={skewed ? t("clockSkewTag") : t(`ageBucket_${ageBucket(ageMs)}`)}
+          value={skewed ? <span className="text-warn">{t("clockSkewTag")}</span> : <span style={{ color: ageColor(ageMs) }}>{formatAgeLong(ageMs, locale)}</span>}
+          sub={skewed ? t("clockSkew") : t(`ageBucket_${ageBucket(ageMs)}`)}
           warn={skewed}
           big
         />
@@ -147,7 +147,7 @@ function Stat({ label, value, sub, big = false, warn = false }: { label: string;
     <div className="min-w-0 shrink-0">
       <div className="text-2xs tracking-wider text-dim uppercase">{label}</div>
       <div className={`readout leading-tight whitespace-pre text-text ${big ? "text-xl font-semibold" : "text-base font-semibold"}`}>{value}</div>
-      {sub && <div className={`mt-0.5 text-2xs ${warn ? "text-warn" : "text-muted"}`}>{sub}</div>}
+      {sub && <div className={`mt-0.5 max-w-[18rem] text-2xs ${warn ? "leading-tight whitespace-normal text-warn" : "truncate text-muted"}`}>{sub}</div>}
     </div>
   );
 }

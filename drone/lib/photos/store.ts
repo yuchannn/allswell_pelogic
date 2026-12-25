@@ -231,6 +231,9 @@ export class PhotoStore {
       } catch {
         found = undefined;
       }
+      if (found !== "live" && found !== "demo") {
+        throw new StoreUnavailableError(`${marker} is unreadable. It should contain {"kind": "live"} or {"kind": "demo"}; it decides which kind of station may use this directory.`);
+      }
       if (found !== kind) {
         throw new StoreUnavailableError(
           kind === "demo"

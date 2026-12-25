@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { connect } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { fakeJpeg, getJson, photoFields, removeDir, startStation, tempDataDir, tile, upload } from "./helpers.mjs";
 
@@ -139,6 +140,60 @@ describe("retries", () => {
     assert.equal(stored[0].droneId, "ALW-01", "the first copy is kept");
     const image = await fetch(`${station.url}/api/photos/${stored[0].id}/image`);
     assert.deepEqual(Buffer.from(await image.arrayBuffer()), original);
+  });
+});
+
+describe("a transfer that breaks off", () => {
+  /** Send the start of a multipart upload over a raw socket, then drop the connection. */
+  function sendPartial(fields, jpeg, fraction) {
+    const boundary = "----walltest";
+    const head = Object.entries(fields)
+      .map(([k, v]) => `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
+      .join("");
+    const body = Buffer.concat([
+      Buffer.from(`${head}--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
+      jpeg,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const { hostname, port } = new URL(station.url);
+    return new Promise((resolve, reject) => {
+      const socket = connect(Number(port), hostname, () => {
+        socket.write(`POST /api/photos HTTP/1.1\r\nHost: ${hostname}:${port}\r\nContent-Type: multipart/form-data; boundary=${boundary}\r\nContent-Length: ${body.length}\r\n\r\n`);
+        socket.write(body.subarray(0, Math.floor(body.length * fraction)), () => setTimeout(() => socket.destroy(), 150));
+      });
+      socket.on("close", resolve);
+      socket.on("error", reject);
+    });
+  }
+
+  test("stores nothing, is not held against the phone as a refusal, and the retry goes through", async () => {
+    const jpeg = fakeJpeg(400_000);
+    const fields = photoFields();
+    const before = (await getJson(station, "/api/status")).body;
+
+    await sendPartial(fields, jpeg, 0.6);
+    await new Promise((r) => setTimeout(r, 300));
+
+    const afterDrop = (await getJson(station, "/api/status")).body;
+    assert.equal(afterDrop.totalPhotos, before.totalPhotos);
+    assert.equal(afterDrop.counters.rejected, before.counters.rejected);
+    const { body: feed } = await getJson(station, "/api/photos");
+    assert.ok(!feed.photos.some((p) => p.photoId === fields.photoId));
+
+    const retry = await upload(station, fields, jpeg);
+    assert.equal(retry.status, 201);
+    const image = await fetch(`${station.url}/api/photos/${retry.body.photo.id}/image`);
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), jpeg);
+  });
+
+  test("a body that arrives whole but is not valid multipart is refused", async () => {
+    const res = await fetch(`${station.url}/api/photos`, {
+      method: "POST",
+      headers: { "Content-Type": "multipart/form-data; boundary=xyz" },
+      body: "--xyz\r\nContent-Disposition: form-data; name=\"photoId\"\r\n\r\nabc",
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "malformed_body");
   });
 });
 

@@ -82,7 +82,7 @@ export function DetailPanel({ photo, now, onClose, onPrev, onNext, onExpand }: P
         <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
           <Item
             k={t("photoAge")}
-            v={<span style={{ color: ageColor(ageMs) }}>{formatAgeLong(ageMs, locale)}</span>}
+            v={skewed ? <span className="text-warn">{t("clockSkewTag")}</span> : <span style={{ color: ageColor(ageMs) }}>{formatAgeLong(ageMs, locale)}</span>}
             sub={skewed ? t("clockSkew") : t(`ageBucket_${ageBucket(ageMs)}`)}
             warn={skewed}
           />

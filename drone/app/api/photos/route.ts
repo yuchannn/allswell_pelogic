@@ -63,7 +63,13 @@ export async function POST(request: Request): Promise<Response> {
   if (store instanceof Response) return store;
 
   // The server fills this in with the peer address when no proxy has; on the mesh it tells the phones apart.
-  const sender = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown address";
+  const sender =
+    request.headers
+      .get("x-forwarded-for")
+      ?.split(",")[0]
+      ?.trim()
+      .replace(/^::ffff:/, "") // an IPv4 peer on a dual-stack socket
+      .slice(0, 64) || "unknown address";
   const refuse = (status: number, error: UploadErrorCode, message: string, fields?: Record<string, string>) => {
     store.noteRejection(`from ${sender}: ${message}`);
     return rejected(status, error, message, fields);
@@ -76,13 +82,20 @@ export async function POST(request: Request): Promise<Response> {
     return refuse(415, "not_multipart", "Send the photo as multipart/form-data with the JPEG in a file part named \"image\".");
   }
 
+  let body: Buffer | null;
+  try {
+    body = await readBody(request, maxPhotoBytes + BODY_OVERHEAD_BYTES);
+  } catch {
+    // The connection dropped mid-transfer. Nothing was refused: the phone retries with the same photoId.
+    console.warn(`[ground-station] an upload from ${sender} was cut off before it completed`);
+    return rejected(400, "malformed_body", "The upload was cut off before it completed.");
+  }
+  if (body === null) return tooLarge();
+
   let form: FormData;
   try {
-    const body = await readBody(request, maxPhotoBytes + BODY_OVERHEAD_BYTES);
-    if (body === null) return tooLarge();
     form = await new Response(new Uint8Array(body), { headers: { "Content-Type": contentType } }).formData();
   } catch {
-    // Includes an upload cut off mid-transfer; the phone retries with the same photoId.
     return refuse(400, "malformed_body", "The multipart body is incomplete or malformed.");
   }
 

@@ -56,6 +56,7 @@ export function SightingsList({ photos, totalPhotos, now, selectedId, onSelect }
             const selected = photo.id === selectedId;
             const ageMs = now - photo.capturedAt;
             const callsign = normalizeCallsign(photo.droneId);
+            const skewed = clockAhead(photo);
             return (
               <li key={photo.id} data-id={photo.id}>
                 <button
@@ -73,16 +74,19 @@ export function SightingsList({ photos, totalPhotos, now, selectedId, onSelect }
                       <svg viewBox="-7 -8 14 16" aria-hidden="true" className="h-3 w-3 shrink-0">
                         <path d="M0 -8 L7 7 L0 3.5 L-7 7 Z" fill="var(--color-drone)" />
                       </svg>
-                      <span className="readout truncate text-sm font-semibold text-text">{callsign}</span>
-                      <span className="readout shrink-0 text-2xs text-dim">SYS {photo.systemId}</span>
-                      {isNewArrival(photo, now) && <span className="tag border border-accent/50 bg-accent/15 text-accent">{t("newTag")}</span>}
-                      <span className="readout ml-auto shrink-0 pl-1 text-sm" style={{ color: ageColor(ageMs) }}>
-                        {formatAgeShort(ageMs, locale)}
-                      </span>
+                      <span className="readout max-w-[60%] shrink-0 truncate text-sm font-semibold text-text">{callsign}</span>
+                      <span className="readout min-w-0 truncate text-2xs text-dim">SYS {photo.systemId}</span>
+                      {isNewArrival(photo, now) && <span className="tag shrink-0 border border-accent/50 bg-accent/15 text-accent">{t("newTag")}</span>}
+                      {/* an age measured against a disagreeing clock is not shown as fact */}
+                      {!skewed && (
+                        <span className="readout ml-auto shrink-0 pl-1 text-sm" style={{ color: ageColor(ageMs) }}>
+                          {formatAgeShort(ageMs, locale)}
+                        </span>
+                      )}
                     </span>
                     <span className="readout mt-0.5 flex items-baseline gap-1.5 text-xs text-text">
-                      {formatTimeUTC(photo.capturedAt)} <span className="text-dim">{formatDateUTC(photo.capturedAt)}</span>
-                      {clockAhead(photo) && (
+                      {formatTimeUTC(photo.capturedAt)} <span className="truncate text-dim">{formatDateUTC(photo.capturedAt)}</span>
+                      {skewed && (
                         <span className="ml-auto shrink-0 text-2xs text-warn" title={t("clockSkew")}>
                           {t("clockSkewTag")}
                         </span>
@@ -92,9 +96,7 @@ export function SightingsList({ photos, totalPhotos, now, selectedId, onSelect }
                       {photo.position ? (
                         `${formatLat(photo.position.lat)} ${formatLon(photo.position.lon)}`
                       ) : (
-                        <span className="text-warn">
-                          {t("position")} {t("positionUnknown")}
-                        </span>
+                        <span className="text-warn">{t("noPosition")}</span>
                       )}
                     </span>
                   </span>
