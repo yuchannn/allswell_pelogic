@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   description:
     "Ground-station photo wall: the photos Allswell drones take and send down over the mesh radio, shown per aircraft with capture time and position.",
   applicationName: "Allswell × 穩發 空中魚探",
+  // The wall has its own language switch; a browser offering to translate it would park a pop-up on the TV.
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -26,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="zh-Hant-TW" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="zh-Hant-TW" translate="no" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="h-full overflow-hidden">{children}</body>
     </html>
   );
