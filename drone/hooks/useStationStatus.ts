@@ -23,7 +23,7 @@ export function useStationStatus(trigger: number): StationState {
     let disposed = false;
     const load = async () => {
       try {
-        const res = await fetch("/api/status", { cache: "no-store" });
+        const res = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(8_000) });
         const body = (await res.json()) as StationStatus | { message?: string; demo?: boolean };
         if (disposed) return;
         if (res.ok) setState({ status: body as StationStatus, unavailable: null });

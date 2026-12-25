@@ -16,6 +16,8 @@ const RECHECK_MS = 30_000;
 const STREAM_SILENCE_MS = 25_000;
 /** No successful contact for this long → the wall says so instead of looking merely quiet */
 const OFFLINE_AFTER_MS = 12_000;
+/** A request to the station that takes longer than this has failed */
+const FETCH_TIMEOUT_MS = 8_000;
 
 /**
  * live       push stream open — photos appear the moment they are stored
@@ -175,6 +177,8 @@ export function usePhotoFeed(): PhotoFeed {
     let lastStreamMessage = 0;
     let lastContact = 0;
     let lastSync = 0;
+    /** Requests to the station that failed in a row */
+    let failedSyncs = 0;
     let syncing = false;
     /** A sync asked for while one was already running: `true` = full, `false` = delta, `null` = none */
     let queued: boolean | null = null;
@@ -183,6 +187,12 @@ export function usePhotoFeed(): PhotoFeed {
 
     const contact = () => {
       lastContact = Date.now();
+    };
+
+    const closeStream = () => {
+      source?.close();
+      source = null;
+      streamOpen = false;
     };
 
     const sync = async (full: boolean) => {
@@ -196,8 +206,9 @@ export function usePhotoFeed(): PhotoFeed {
       try {
         const delta = !full && cursor.bootId !== null;
         const url = delta ? `/api/photos?boot=${encodeURIComponent(cursor.bootId!)}&after=${cursor.lastSeq}` : "/api/photos";
-        const res = await fetch(url, { cache: "no-store" });
+        const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
         if (disposed) return;
+        failedSyncs = 0;
         if (!res.ok) {
           contact();
           const body = (await res.json().catch(() => null)) as { message?: string } | null;
@@ -213,7 +224,14 @@ export function usePhotoFeed(): PhotoFeed {
         dispatch({ type: "snapshot", snap, at: Date.now() });
         if (!streamOpen) setLink("polling");
       } catch {
-        // network failure: the watchdog below decides when that counts as offline
+        // Network failure: the watchdog below decides when that counts as offline. A stream that
+        // still delivers while requests keep failing belongs to a station that is going away
+        // (it has stopped listening but not yet exited) — drop it rather than trust its pings.
+        failedSyncs += 1;
+        if (streamOpen && failedSyncs >= 2 && !disposed) {
+          closeStream();
+          setLink("connecting");
+        }
       } finally {
         syncing = false;
         if (queued !== null && !disposed) {
@@ -222,12 +240,6 @@ export function usePhotoFeed(): PhotoFeed {
           void sync(again);
         }
       }
-    };
-
-    const closeStream = () => {
-      source?.close();
-      source = null;
-      streamOpen = false;
     };
 
     const openStream = () => {
@@ -275,7 +287,7 @@ export function usePhotoFeed(): PhotoFeed {
       const now = Date.now();
       const silent = streamOpen && now - lastStreamMessage > STREAM_SILENCE_MS;
       if (!source || source.readyState === EventSource.CLOSED || silent) openStream();
-      if (!streamOpen || now - lastSync > RECHECK_MS) void sync(false);
+      if (!streamOpen || failedSyncs > 0 || now - lastSync > RECHECK_MS) void sync(false);
       if (lastContact && now - lastContact > OFFLINE_AFTER_MS) setLink("offline");
       else if (!lastContact && now - started > OFFLINE_AFTER_MS) setLink("offline");
     };
@@ -302,9 +314,4 @@ export function usePhotoFeed(): PhotoFeed {
     link,
     error: state.error,
   };
-}
-
-/** Photos of one tile, newest first. */
-export function photosOf(photos: PhotoRecord[], key: string): PhotoRecord[] {
-  return photos.filter((p) => droneKey(p.droneId, p.systemId) === key);
 }

@@ -130,6 +130,23 @@ describe("restart", () => {
   });
 });
 
+describe("stopping the station", () => {
+  test("ends the push stream and exits, instead of lingering for as long as a wall is connected", async () => {
+    const events = await openEvents(station);
+    try {
+      await events.next("hello");
+      const stopped = station.stop();
+      const streamEnded = await Promise.race([events.ended.then(() => true), new Promise((r) => setTimeout(() => r(false), 5_000))]);
+      assert.equal(streamEnded, true, "the wall's stream was ended by the station");
+      const { forced } = await stopped;
+      assert.equal(forced, false, "the station exited on SIGTERM without having to be killed");
+    } finally {
+      events.close();
+      station = await startStation({ dataDir });
+    }
+  });
+});
+
 describe("with no roster configured", () => {
   test("a tile appears for each aircraft as it uploads, ordered by callsign", async () => {
     const { body: feed } = await getJson(station, "/api/photos");

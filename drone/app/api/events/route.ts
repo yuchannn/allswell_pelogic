@@ -9,6 +9,7 @@
  * after each `hello`, so anything stored while it was disconnected is picked up there.
  */
 import { getStore } from "@/lib/photos/store";
+import { trackStream } from "@/lib/photos/streams";
 import type { StreamHello } from "@/lib/photos/types";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +41,14 @@ export async function GET(request: Request): Promise<Response> {
 
       const unsubscribe = store.subscribe((arrival) => send("photo", arrival));
       const ping = setInterval(() => send("ping", { serverTime: Date.now() }), PING_INTERVAL_MS);
+      // ended from our side when the station is shutting down, see lib/photos/streams.ts
+      const untrack = trackStream(() => stop());
       stop = () => {
         if (!open) return;
         open = false;
         clearInterval(ping);
         unsubscribe();
+        untrack();
         request.signal.removeEventListener("abort", stop);
         try {
           controller.close();
@@ -70,7 +74,6 @@ export async function GET(request: Request): Promise<Response> {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the response compressor from buffering events
       "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },
   });

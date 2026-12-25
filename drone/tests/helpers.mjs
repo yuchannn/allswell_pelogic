@@ -71,13 +71,20 @@ export async function startStation({ dataDir, env = {} }) {
   return {
     url,
     output,
+    /** Stop the station the way an operator would (SIGTERM). Resolves with how it went. */
     async stop() {
-      if (child.exitCode !== null) return;
+      if (child.exitCode !== null || child.signalCode !== null) return { ms: 0, forced: false };
+      const started = Date.now();
+      let forced = false;
       const exited = new Promise((r) => child.once("exit", r));
       child.kill("SIGTERM");
-      const timer = setTimeout(() => child.kill("SIGKILL"), 5_000);
+      const timer = setTimeout(() => {
+        forced = true;
+        child.kill("SIGKILL");
+      }, 10_000);
       await exited;
       clearTimeout(timer);
+      return { ms: Date.now() - started, forced };
     },
   };
 }
@@ -143,7 +150,7 @@ export async function openEvents(station) {
   const waiters = [];
   let buffer = "";
 
-  (async () => {
+  const ended = (async () => {
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -185,6 +192,8 @@ export async function openEvents(station) {
         }, timeoutMs).unref();
       });
     },
+    /** Resolves when the station ends the stream (or `close()` is called) */
+    ended,
     /** Events of this name received so far and not yet consumed */
     pending(event) {
       return queue.filter((m) => m.event === event);
