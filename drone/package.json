@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "next build && node --test --test-reporter=spec tests/*.test.mjs",
     "sample-photos": "node scripts/send-sample-photos.mjs",
     "demo": "node scripts/demo.mjs"
   },
