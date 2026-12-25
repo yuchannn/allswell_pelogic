@@ -154,7 +154,8 @@ chromium --kiosk --app="http://10.223.0.10:3000/?panels=0"
 
 - **Size.** The wall is laid out for a 1280 × 720 screen and scaled to the window, so it looks the same on a
   720p, 1080p or 4K TV. `A−` / `A+` at the bottom right make everything larger or smaller; `Auto` returns to
-  the fitted size. When the text gets too large for them, the side panels give way to the photos.
+  the fitted size. As the text grows, first the side panels and then each drone's earlier photos give way, so
+  the newest photo of every drone stays large; labels that no longer fit are left out rather than cut short.
 - **Layout.** `Grid` shows every drone at equal size; with one or two drones there is room underneath each
   for its earlier photos. `Focus` shows one photo as large as the screen allows and the other drones as
   thumbnails below it. With `Follow newest` on, the large frame switches to whichever drone delivered last;

@@ -14,16 +14,20 @@ export function DeltaMark({ className = "" }: { className?: string }) {
   );
 }
 
+/**
+ * Sized by the header it sits in (a container): where very large text leaves no room beside
+ * the clock, "WIN FAR" and then "× 穩發" step aside rather than run into it.
+ */
 export function Logo() {
   return (
-    <div className="flex items-center gap-3 select-none">
+    <div className="flex shrink-0 items-center gap-3 select-none">
       <DeltaMark className="h-7 w-7 drop-shadow-[0_0_10px_rgba(63,211,255,0.45)]" />
       <div className="flex items-baseline gap-2.5 leading-none">
         <span className="text-[1.0625rem] font-bold tracking-[0.22em] text-text">ALLSWELL</span>
-        <span className="text-[0.8125rem] text-dim">×</span>
-        <span className="flex items-baseline gap-1.5">
+        <span className="hidden text-[0.8125rem] text-dim @[29rem]:inline">×</span>
+        <span className="hidden items-baseline gap-1.5 @[29rem]:flex">
           <span className="text-[1.1875rem] font-bold tracking-[0.08em] text-text">穩發</span>
-          <span className="text-[0.625rem] font-semibold tracking-[0.2em] text-muted">WIN FAR</span>
+          <span className="hidden text-[0.625rem] font-semibold tracking-[0.2em] text-muted @[33rem]:inline">WIN FAR</span>
         </span>
       </div>
     </div>

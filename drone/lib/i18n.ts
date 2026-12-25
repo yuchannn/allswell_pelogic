@@ -77,7 +77,7 @@ const en = {
   captured: "Captured",
   photoAge: "Photo age",
   receivedAt: "Received",
-  downlink: "Capture to ground",
+  downlink: "Downlink",
   imageSize: "Image",
   photoId: "Photo ID",
   classifier: "Classifier",

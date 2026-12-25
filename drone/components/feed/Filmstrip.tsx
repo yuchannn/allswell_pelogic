@@ -3,7 +3,7 @@
 import { PhotoFrame } from "@/components/snapshot/PhotoFrame";
 import { useLocale } from "@/components/console/LocaleContext";
 import { ageColor } from "@/lib/age";
-import { formatAgeShort, formatDateUTC, formatTimeUTC } from "@/lib/format";
+import { formatAgeCoarse, formatDateUTC, formatTimeUTC } from "@/lib/format";
 import type { PhotoRecord } from "@/lib/photos/types";
 
 interface Props {
@@ -19,14 +19,15 @@ interface Props {
 /**
  * A drone's earlier photos — its own contact sheet, newest first. It fills the
  * room the tile has left with whole rows: always at least one, and a row that
- * would not fit whole is left out rather than cut in half.
+ * would not fit whole is left out rather than cut in half. In a tile too short
+ * to keep the newest photo large above it, it is not shown at all (`.tile-earlier`).
  */
 export function Filmstrip({ photos, callsign, now, selectedId, onSelect, max = 18 }: Props) {
   const { t, locale } = useLocale();
   return (
-    <div className="flex min-h-[8.75rem] flex-1 flex-col gap-1.5 border-t border-line px-2.5 py-2">
+    <div className="tile-earlier min-h-[8.75rem] flex-1 flex-col gap-1.5 border-t border-line px-2.5 py-2">
       <span className="panel-title shrink-0">{t("earlierPhotos")}</span>
-      <ul className="grid min-h-0 flex-1 auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] grid-rows-[repeat(auto-fill,5.75rem)] gap-x-1.5 overflow-hidden">
+      <ul className="grid min-h-0 flex-1 auto-rows-[0] grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] grid-rows-[repeat(auto-fill,5.75rem)] gap-x-1.5 overflow-hidden">
         {photos.slice(0, max).map((photo) => {
           const selected = photo.id === selectedId;
           const ageMs = now - photo.capturedAt;
@@ -42,10 +43,11 @@ export function Filmstrip({ photos, callsign, now, selectedId, onSelect, max = 1
                 }`}
               >
                 <PhotoFrame photo={photo} callsign={callsign} sizes="10vw" hud="none" eager className="h-[4.1rem] w-full" />
-                <span className="mt-0.5 flex items-center justify-between gap-1 px-0.5 text-2xs leading-tight">
-                  <span className="readout truncate text-muted">{formatTimeUTC(photo.capturedAt)}</span>
-                  <span className="readout shrink-0" style={{ color: ageColor(ageMs) }}>
-                    {formatAgeShort(ageMs, locale)}
+                <span className="mt-0.5 flex items-center gap-1 px-0.5 text-2xs leading-tight">
+                  <span className="readout shrink-0 text-muted">{formatTimeUTC(photo.capturedAt)}</span>
+                  {/* the columns are wide enough for both; should one ever not be, it keeps the time and drops the age */}
+                  <span className="fits readout h-[1.25em] items-center justify-end" style={{ color: ageColor(ageMs) }}>
+                    <span>{formatAgeCoarse(ageMs, locale)}</span>
                   </span>
                 </span>
               </button>

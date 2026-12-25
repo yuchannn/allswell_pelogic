@@ -43,8 +43,6 @@ function arrivalState(drone: DroneSummary, now: number) {
   };
 }
 
-const ARRIVING_STYLE = { "--alert-color": "var(--color-accent)", borderColor: "var(--color-accent)" } as CSSProperties;
-
 function DroneMark({ reporting, className }: { reporting: boolean; className: string }) {
   return (
     <svg viewBox="-7 -8 14 16" aria-hidden="true" className={`shrink-0 ${className}`}>
@@ -74,18 +72,18 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
     drone.otherCallsigns.length ? `${t("alsoCallsigns")} ${drone.otherCallsigns.join(", ")}` : "",
   ].filter(Boolean);
 
-  const borderClass = arriving ? "alert-ring" : focused ? "border-accent-2/70" : shownSelected ? "border-line-2" : "border-line";
+  const borderClass = arriving ? "arrival-ring" : focused ? "border-accent-2/70" : shownSelected ? "border-line-2" : "border-line";
 
   // everything older than the photo in the main frame (a newer one still loading is not "earlier")
   const earlierPhotos = earlier && latest ? photos.filter((p) => p.id !== latest.id && p.id !== pending?.id) : [];
-  // With earlier photos to show, the frame takes the photo's own shape and leaves the rest of the tile to them.
+  // With earlier photos to show, and a tile tall enough for both (see .tile in globals.css), the frame
+  // takes the photo's own shape and leaves the rest of the tile to them.
   const shapedStage = latest !== null && earlierPhotos.length > 0;
   const ratio = Math.min(2.4, Math.max(0.5, latest?.width && latest.height ? latest.width / latest.height : 4 / 3));
 
   return (
     <article
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-panel-2 ${borderClass} ${className}`}
-      style={arriving ? ARRIVING_STYLE : undefined}
+      className={`tile flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-panel-2 ${borderClass} ${className}`}
       aria-label={`${drone.callsign} ${t("feeds")}`}
     >
       {/* in a narrow tile (many drones, or very large text) the secondary items give way to callsign and system id */}
@@ -136,8 +134,8 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
         </div>
       </header>
 
-      {/* shaped: as tall as the photo needs, but it yields before the earlier photos lose their one full row */}
-      <div className={`relative min-h-0 bg-black p-2 ${shapedStage ? "max-h-[64%] w-full shrink" : "flex-1"}`} style={shapedStage ? { aspectRatio: String(ratio) } : undefined}>
+      {/* shaped (tall tiles only): as tall as the photo needs, but it yields before the earlier photos lose their one full row */}
+      <div className={`tile-stage relative min-h-0 bg-black p-2 ${shapedStage ? "tile-stage-shaped" : ""}`} style={shapedStage ? ({ "--tile-ar": ratio } as CSSProperties) : undefined}>
         {latest ? (
           <div
             role="button"
@@ -170,11 +168,18 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
       <footer className="@container shrink-0 border-t border-line px-2.5 py-1.5">
         {latest ? (
           <>
+            {/*
+              Capture time and age always fit. The widths at which the NEW tag and the spelled-out age join
+              them allow for the longest age there is ("47 h 59 min ago"), so the row cannot overflow.
+            */}
             <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-              <div className="flex min-w-0 items-baseline gap-2">
-                {isNew && <span className="tag blink hidden shrink-0 self-center bg-accent text-bg @[14rem]:inline-flex">{t("newTag")}</span>}
+              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                {isNew && <span className="tag blink hidden shrink-0 self-center bg-accent text-bg @[15rem]:inline-flex">{t("newTag")}</span>}
                 <span className="readout text-xl font-semibold text-text">{formatTimeUTC(latest.capturedAt)}</span>
-                <span className="readout hidden truncate text-xs text-dim @[20rem]:inline">{formatDateUTC(latest.capturedAt)}</span>
+                {/* the date takes whatever room is left, whole or not at all */}
+                <span className="fits readout h-4 items-baseline text-xs text-dim">
+                  <span>{formatDateUTC(latest.capturedAt)}</span>
+                </span>
               </div>
               {clockAhead(latest) ? (
                 // the phone's clock is ahead of the station's: an age computed from it would be fiction
@@ -183,8 +188,8 @@ export function DroneTile({ drone, index, photos, now, selectedId, focused, larg
                 </span>
               ) : (
                 <span className="readout shrink-0 text-base font-semibold" style={{ color: ageColor(ageMs) }}>
-                  <span className="hidden @[15rem]:inline">{formatAgeLong(ageMs, locale)}</span>
-                  <span className="@[15rem]:hidden">{formatAgeShort(ageMs, locale)}</span>
+                  <span className="hidden @[19.5rem]:inline">{formatAgeLong(ageMs, locale)}</span>
+                  <span className="@[19.5rem]:hidden">{formatAgeShort(ageMs, locale)}</span>
                 </span>
               )}
             </div>
@@ -240,9 +245,8 @@ export function DroneChip({ drone, index, now, onFocus }: ChipProps) {
       title={`${t("focusDrone")} · ${index}`}
       aria-label={`${drone.callsign} · ${t("focusDrone")}`}
       className={`@container flex min-h-0 min-w-0 items-stretch gap-2.5 overflow-hidden rounded-md border bg-panel-2 p-1.5 text-left whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-        arriving ? "alert-ring" : "border-line hover:border-line-2"
+        arriving ? "arrival-ring" : "border-line hover:border-line-2"
       }`}
-      style={arriving ? ARRIVING_STYLE : undefined}
     >
       {/* with many drones the chips get narrow: the thumbnail goes first, then the lesser labels */}
       <span className="hidden aspect-[4/3] h-full shrink-0 overflow-hidden rounded bg-black @[15rem]:block">

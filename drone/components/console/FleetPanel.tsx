@@ -97,8 +97,11 @@ function DroneCard({
       {latest ? (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           <Row k={t("lastPhoto")}>
-            {formatTimeUTC(latest.capturedAt)}
-            {!skewed && <span style={{ color: ageColor(ageMs) }}> · {formatAgeShort(ageMs, locale)}</span>}
+            {/* time and age side by side; an age too long for that (many hours) goes underneath instead of being cut */}
+            <span className="flex flex-wrap justify-end gap-x-[1ch]">
+              <span>{formatTimeUTC(latest.capturedAt)}</span>
+              {!skewed && <span style={{ color: ageColor(ageMs) }}>{formatAgeShort(ageMs, locale)}</span>}
+            </span>
           </Row>
           <Row k={t("position")}>
             {latest.position ? (

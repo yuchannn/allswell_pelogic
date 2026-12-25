@@ -41,6 +41,18 @@ export function formatAgeShort(ageMs: number, locale: Locale): string {
   return `${d}d`;
 }
 
+/** One unit only — "42s", "7m", "3h", "2d" — for labels with no room to spare, such as under a thumbnail. */
+export function formatAgeCoarse(ageMs: number, locale: Locale): string {
+  const s = Math.max(0, Math.floor(ageMs / 1000));
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  const [sec, min, hour, day] = locale === "zh-TW" ? ["秒", "分", "時", "天"] : ["s", "m", "h", "d"];
+  if (s < 60) return `${s}${sec}`;
+  if (m < 60) return `${m}${min}`;
+  if (h < 48) return `${h}${hour}`;
+  return `${Math.floor(h / 24)}${day}`;
+}
+
 /** Sentence form like "12 min ago" / "12 分鐘前". */
 export function formatAgeLong(ageMs: number, locale: Locale): string {
   const s = Math.max(0, Math.floor(ageMs / 1000));

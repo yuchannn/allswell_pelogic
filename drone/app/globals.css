@@ -125,20 +125,21 @@ html.pointer-idle * {
   animation: fade-in 220ms ease-out both;
 }
 
-/* Feed tile carrying an unacknowledged alert: border glows in the detection colour */
-@keyframes alert-ring {
+/* Tile whose drone has just delivered a photo: the border glows for a few seconds, visible from across the room */
+@keyframes arrival-ring {
   0%,
   100% {
     box-shadow: 0 0 0 0 transparent;
   }
   50% {
     box-shadow:
-      0 0 0 2px var(--alert-color),
-      0 0 26px 2px color-mix(in srgb, var(--alert-color) 45%, transparent);
+      0 0 0 2px var(--color-accent),
+      0 0 26px 2px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 }
-.alert-ring {
-  animation: alert-ring 1.3s ease-in-out infinite;
+.arrival-ring {
+  border-color: var(--color-accent);
+  animation: arrival-ring 1.3s ease-in-out infinite;
 }
 
 /*
@@ -181,6 +182,51 @@ html.pointer-idle * {
 
   .tag {
     @apply inline-flex items-center rounded px-1.5 py-px text-2xs font-semibold tracking-wider whitespace-nowrap;
+  }
+
+  /*
+   * Drone tile. The newest photo fills the tile. Only when the tile is tall enough
+   * to keep that photo large as well (it is a container, so its parts can ask) does
+   * the frame take the photo's own shape and leave the room below to a row or more
+   * of the drone's earlier photos.
+   */
+  .tile {
+    container: tile / size;
+  }
+  .tile-stage {
+    flex: 1 1 0%;
+  }
+  .tile-earlier {
+    display: none;
+  }
+  @container tile (min-height: 26rem) {
+    .tile-stage-shaped {
+      flex: 0 1 auto;
+      width: 100%;
+      max-height: 64%;
+      aspect-ratio: var(--tile-ar);
+    }
+    .tile-earlier {
+      display: flex;
+    }
+  }
+
+  /*
+   * Room for optional labels beside ones that must stay: each child shows whole or
+   * not at all, never cut short. The zero-width ::before holds the first line, so a
+   * child that does not fit wraps onto the next line, which is clipped. Give it the
+   * height of one line.
+   */
+  .fits {
+    display: flex;
+    flex: 1 1 0%;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .fits::before {
+    content: "\200B";
   }
 
   /*
