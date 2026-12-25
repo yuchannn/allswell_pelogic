@@ -10,13 +10,14 @@
  *
  *   npm run demo                                    demo station + this script, one command
  *   npm run sample-photos -- --url http://host:3100 against a station you started yourself
+ *   npm run sample-photos -- --save ./samples       only draw the frames, and print the curl command for each
  *
  * The photos it sends are drawn on the spot and say SAMPLE across the picture.
  * It refuses to send them to a live station (one not started with WALL_DEMO=1)
  * unless told to with --allow-live, because they would be stored with the real ones.
  */
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -28,6 +29,7 @@ const HELP = `Upload sample photos to a ground station, as a drone's Cortex phon
   --interval <seconds>       time between photos of one drone        (default 5)
   --retry-every <n>          re-send every n-th photo with the same photoId, as a retry; 0 = never (default 3)
   --images <dir>             upload the JPEGs in this folder instead of drawing sample frames
+  --save <dir>               do not upload: write the drawn frames to this folder and print a curl command for each
   --size <WxH>               size of the drawn frames                (default 1600x1200)
   --lat <deg> --lon <deg>    where the sample flight starts          (default -3.215, 156.68)
   --allow-live               send even if the station is not a demo station
@@ -42,6 +44,7 @@ const { values: opt } = parseArgs({
     interval: { type: "string", default: "5" },
     "retry-every": { type: "string", default: "3" },
     images: { type: "string" },
+    save: { type: "string" },
     size: { type: "string", default: "1600x1200" },
     lat: { type: "string", default: "-3.215" },
     lon: { type: "string", default: "156.68" },
@@ -68,6 +71,8 @@ const sizeMatch = /^(\d+)x(\d+)$/i.exec(opt.size);
 const startLat = Number(opt.lat);
 const startLon = Number(opt.lon);
 if (!Number.isInteger(count) || count < 0) fail("--count must be a whole number (0 = until Ctrl+C)");
+if (opt.save && count === 0) fail("--save needs a --count");
+if (opt.save && opt.images) fail("--save writes drawn frames; it cannot be combined with --images");
 if (!Number.isFinite(intervalMs) || intervalMs < 0) fail("--interval must be a number of seconds");
 if (!Number.isInteger(retryEvery) || retryEvery < 0) fail("--retry-every must be a whole number (0 = never)");
 if (!sizeMatch) fail("--size must look like 1600x1200");
@@ -188,7 +193,7 @@ async function pictureFor(drone, shot) {
 }
 
 /** Next position of a drone flying 48-knot legs back and forth, as a search pattern would. */
-function fly(drone) {
+function fly(drone, capturedAt = Date.now()) {
   const stepNm = (48 * Math.max(intervalMs, 1000)) / 3_600_000;
   if (drone.leg >= 8) {
     drone.leg = 0;
@@ -203,7 +208,7 @@ function fly(drone) {
   return {
     seq: drone.seq,
     photoId: `sample-${randomUUID()}`,
-    capturedAt: Date.now(),
+    capturedAt,
     lat: drone.lat,
     lon: drone.lon,
     altM: Math.round((400 + Math.sin(drone.seq * 1.7) * 3) * 10) / 10,
@@ -259,6 +264,28 @@ async function upload(drone, shot, picture, isRetry) {
     }
   }
   totals.failed += 1;
+}
+
+// ---- --save: frames to disk, and the command that uploads each -------------------------------------
+
+if (opt.save) {
+  const dir = path.resolve(opt.save);
+  await mkdir(dir, { recursive: true });
+  for (let round = 1; round <= count; round++) {
+    for (const drone of drones) {
+      // dated as if taken `interval` apart, the last one just now
+      const shot = fly(drone, Date.now() - (count - round) * intervalMs);
+      const file = path.join(dir, `${drone.droneId.replace(/[^A-Za-z0-9._-]+/g, "_")}-${String(shot.seq).padStart(4, "0")}.jpg`);
+      const { jpeg } = await pictureFor(drone, shot);
+      await writeFile(file, jpeg);
+      console.log(
+        `curl -X POST ${base}/api/photos -F image=@${file} -F photoId=${shot.photoId} -F droneId=${drone.droneId} -F systemId=${drone.systemId} ` +
+          `-F capturedAt=${shot.capturedAt} -F lat=${shot.lat.toFixed(6)} -F lon=${shot.lon.toFixed(6)} -F altM=${shot.altM} -F headingDeg=${shot.headingDeg} ` +
+          `-F width=${frameW} -F height=${frameH}`,
+      );
+    }
+  }
+  process.exit(0);
 }
 
 let station;

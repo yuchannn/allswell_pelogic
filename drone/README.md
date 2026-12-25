@@ -101,6 +101,10 @@ curl -X POST http://10.223.0.10:3000/api/photos \
 Sent once it answers `201`; sent again unchanged it answers `200` with `"duplicate": true`, and the wall
 still shows the photo once.
 
+Without a photo at hand, `npm run sample-photos -- --save ./samples --url http://10.223.0.10:3000` draws a few
+frames marked SAMPLE and prints the matching `curl` command for each. Photos uploaded this way are stored like
+any other, so point the station at a scratch `WALL_DATA_DIR` while trying it out.
+
 ## Upload contract
 
 `POST /api/photos`, `multipart/form-data`:
@@ -151,9 +155,10 @@ chromium --kiosk --app="http://10.223.0.10:3000/?panels=0"
 - **Size.** The wall is laid out for a 1280 × 720 screen and scaled to the window, so it looks the same on a
   720p, 1080p or 4K TV. `A−` / `A+` at the bottom right make everything larger or smaller; `Auto` returns to
   the fitted size. When the text gets too large for them, the side panels give way to the photos.
-- **Layout.** `Grid` shows every drone at equal size with its earlier photos underneath. `Focus` shows one
-  photo as large as the screen allows and, with `Follow newest` on, switches to whichever drone delivered
-  last. `Side panels` (or P) hides the fleet and sightings panels and leaves the screen to the photos.
+- **Layout.** `Grid` shows every drone at equal size; with one or two drones there is room underneath each
+  for its earlier photos. `Focus` shows one photo as large as the screen allows, the other drones as
+  thumbnails below it, and with `Follow newest` on it switches to whichever drone delivered last.
+  `Side panels` (or P) hides the fleet and sightings panels and leaves the screen to the photos.
 - **What a tile shows.** Callsign and system id; the newest photo with a camera-style overlay (drone, capture
   date and time in UTC, position, and altitude and heading when the phone sent them); underneath, the capture
   time, how long ago that was, and the position. A tile's border pulses when a photo arrives, and the photo
