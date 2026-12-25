@@ -2,8 +2,8 @@
 
 /*
  * Bridge-display palette: near-black navy so it can sit next to radar / sonar
- * screens at night, cyan graticule, red targets (schools), amber birds, white
- * floating objects, green airframes.
+ * screens at night, cyan for what is new or selected, green for airframes and a
+ * healthy link, amber for warnings, red for faults.
  */
 @theme {
   --color-bg: #04070d;
@@ -17,10 +17,6 @@
   --color-dim: #4f627a;
   --color-accent: #3fd3ff;
   --color-accent-2: #1fa8d2;
-  --color-target: #ff3b3b;
-  --color-target-2: #ff7a5c;
-  --color-birds: #ffb020;
-  --color-floating: #dbe7f3;
   --color-drone: #46e0a0;
   --color-ok: #46e0a0;
   --color-warn: #ffb020;
